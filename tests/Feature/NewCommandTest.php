@@ -8,6 +8,7 @@ use Saucebase\Installer\Console\Commands\NewCommand;
 use Saucebase\Installer\Environments\DockerEnvironment;
 use Saucebase\Installer\Environments\Environment;
 use Saucebase\Installer\Environments\HerdEnvironment;
+use Saucebase\Installer\Environments\LerdEnvironment;
 use Saucebase\Installer\Environments\NativeEnvironment;
 use Saucebase\Installer\Tests\TestCase;
 
@@ -60,6 +61,12 @@ class NewCommandTest extends TestCase
         $this->assertTrue($this->command([])->exposedSsl(new HerdEnvironment));
         $this->assertFalse($this->command(['ssl' => 'no'])->exposedSsl(new HerdEnvironment));
         $this->assertNull($this->command([])->exposedSsl(new NativeEnvironment));
+    }
+
+    public function test_lerd_is_secured_unless_ssl_is_turned_off(): void
+    {
+        $this->assertTrue($this->command([])->exposedSsl(new LerdEnvironment));
+        $this->assertFalse($this->command(['ssl' => 'no'])->exposedSsl(new LerdEnvironment));
     }
 
     /** Herd secures with `herd secure`: a machine without mkcert still gets its HTTPS app. */
@@ -150,6 +157,66 @@ class NewCommandTest extends TestCase
     public function test_herd_is_offered_at_the_apps_own_address(): void
     {
         $this->assertSame('Laravel Herd - served at https://acme-shop.test', $this->command([])->exposedDriverOptions('acme-shop')['herd']);
+    }
+
+    public function test_lerd_runs_the_workers_unless_told_not_to(): void
+    {
+        Prompt::interactive(false);
+
+        $this->assertTrue($this->command([])->exposedWorkers(new LerdEnvironment));
+        $this->assertFalse($this->command(['workers' => 'no'])->exposedWorkers(new LerdEnvironment));
+        $this->assertNull($this->command([])->exposedWorkers(new HerdEnvironment));
+    }
+
+    /** Asked upfront with the other questions, then handed to the install so it runs unattended. */
+    public function test_the_workers_answer_reaches_the_install(): void
+    {
+        $command = $this->command(['force' => true]);
+
+        $this->assertSame('yes', $command->exposedLerdInstallArguments(workers: true)['--workers']);
+        $this->assertSame('no', $command->exposedLerdInstallArguments(workers: false)['--workers']);
+        $this->assertArrayNotHasKey('--workers', $command->exposedInstallArguments('acme', 'vue'));
+    }
+
+    public function test_lerd_with_its_dns_off_is_offered_over_http_at_localhost(): void
+    {
+        $this->fakeLerdConfig("dns:\n    enabled: false\n");
+
+        $this->assertSame('Lerd - served at http://acme-shop.localhost', $this->command([])->exposedDriverOptions('acme-shop')['lerd']);
+        $this->assertSame('acme-shop.localhost', $this->command([])->exposedResolveDomain('acme-shop', new LerdEnvironment));
+        $this->assertFalse($this->command([])->exposedSsl(new LerdEnvironment));
+    }
+
+    public function test_lerd_serves_the_app_at_its_configured_tld(): void
+    {
+        $this->fakeLerdConfig("dns:\n    enabled: true\n    tld: dev\n");
+
+        $this->assertSame('acme-shop.dev', $this->command([])->exposedResolveDomain('acme-shop', new LerdEnvironment));
+    }
+
+    /** The last install's driver is the default again, while it is still on offer. */
+    public function test_the_saved_driver_is_the_default_while_it_is_offered(): void
+    {
+        @mkdir($_SERVER['HOME'].'/.config/saucebase', 0755, true);
+        $save = fn (string $driver) => file_put_contents($_SERVER['HOME'].'/.config/saucebase/config.json', json_encode(['driver' => $driver]));
+        $offered = ['docker' => '', 'native' => '', 'herd' => '', 'lerd' => ''];
+
+        $save('lerd');
+        $this->assertSame('lerd', $this->command([])->exposedDefaultDriver($offered));
+        $this->assertSame('docker', $this->command([])->exposedDefaultDriver(['docker' => '', 'native' => '']));
+
+        $save('herd');
+        $this->assertSame('herd', $this->command([])->exposedDefaultDriver($offered));
+    }
+
+    public function test_lerd_is_offered_at_the_apps_own_address(): void
+    {
+        $this->assertSame('Lerd - served at https://acme-shop.test', $this->command([])->exposedDriverOptions('acme-shop')['lerd']);
+    }
+
+    public function test_lerd_serves_the_app_at_its_folder_name_without_asking(): void
+    {
+        $this->assertSame('acme-shop.test', $this->command([])->exposedResolveDomain('acme-shop', new LerdEnvironment));
     }
 
     public function test_herd_serves_the_app_at_its_folder_name_without_asking(): void
@@ -301,12 +368,29 @@ class TestableNewCommand extends NewCommand
     /** @return array<string, string> */
     public function exposedDriverOptions(string $name): array
     {
-        return $this->driverOptions($name, herd: true);
+        return $this->driverOptions($name, herd: true, lerd: true);
     }
 
     public function exposedResolveDomain(string $name, Environment $driver): string
     {
         return $this->resolveDomain($name, $driver);
+    }
+
+    /** @param  array<string, string>  $options */
+    public function exposedDefaultDriver(array $options): string
+    {
+        return $this->defaultDriver($options);
+    }
+
+    public function exposedWorkers(Environment $driver): ?bool
+    {
+        return $this->workers($driver);
+    }
+
+    /** @return array<string, mixed> */
+    public function exposedLerdInstallArguments(bool $workers): array
+    {
+        return $this->installArguments('acme', new LerdEnvironment, 'vue', true, null, 'acme.test', workers: $workers);
     }
 
     public function exposedSsl(Environment $driver): ?bool

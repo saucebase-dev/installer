@@ -10,6 +10,8 @@ use Saucebase\Installer\Console\Application;
 use Saucebase\Installer\Console\Commands\Concerns\DisplaysBanner;
 use Saucebase\Installer\Environments\Environment;
 use Saucebase\Installer\Environments\HerdEnvironment;
+use Saucebase\Installer\Environments\LerdEnvironment;
+use Saucebase\Installer\Environments\LinkedSiteEnvironment;
 use Saucebase\Installer\ModuleRegistry;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Process\Process as SymfonyProcess;
@@ -24,12 +26,13 @@ class NewCommand extends Command
 
     protected $signature = 'new
                             {name? : The name of the new Saucebase application}
-                            {--driver= : Environment driver (docker, native, herd) — prompted if omitted}
+                            {--driver= : Environment driver (docker, native, herd, lerd) — prompted if omitted}
                             {--stack= : Frontend stack (vue or react) — prompted if omitted}
                             {--modules= : Comma-separated list of modules to enable, or "none"}
                             {--all-modules : Enable and migrate all available modules without prompting}
                             {--ssl= : Enable HTTPS with mkcert for docker (yes/no) — prompted if omitted}
                             {--domain= : Hostname the app is served on (e.g. myapp.test) — prompted if omitted}
+                            {--workers= : Let Lerd run the queue worker and scheduler (yes/no), prompted if omitted}
                             {--app-name= : What the app is called (defaults to its directory name), prompted if omitted}
                             {--using= : A starter kit to start from, instead of a plain Laravel application}
                             {--template= : A Saucebase template (vendor/name): installs it, the modules it requires, and its starting data}
@@ -67,7 +70,7 @@ class NewCommand extends Command
         $ssl = $this->ssl($driver);
 
         // Docker's certificates come from mkcert: checked here, before the project exists, so a
-        // missing one leaves nothing half-made. Herd secures with `herd secure` instead.
+        // missing one leaves nothing half-made. Herd and Lerd secure with their own `secure` instead.
         if ($ssl === true && $driver->name() === 'docker' && ! $driver->hasCommand('mkcert')) {
             $this->error('mkcert is required for SSL. Install it with: brew install mkcert');
             $this->info('Official mkcert installation instructions: https://github.com/FiloSottile/mkcert');
@@ -76,6 +79,7 @@ class NewCommand extends Command
         }
 
         $domain = $this->resolveDomain($name, $driver);
+        $workers = $this->workers($driver);
 
         // A template brings its own framework, which the install reads once the files are there.
         $stack = $this->option('stack') ?: ($this->option('using') ? null : select(
@@ -96,7 +100,7 @@ class NewCommand extends Command
         // Laravel's installer has just printed its own next steps; ours come at the end.
         $this->line('  Laravel is ready. Now setting up Saucebase…');
 
-        $arguments = $this->installArguments($name, $driver, $stack, $ssl, $modules, $domain, $appName, $demo);
+        $arguments = $this->installArguments($name, $driver, $stack, $ssl, $modules, $domain, $appName, $demo, $workers);
         $result = $this->call('install', $arguments);
 
         if ($result === self::SUCCESS) {
@@ -137,33 +141,68 @@ class NewCommand extends Command
 
     protected function resolveDriver(string $name): Environment
     {
+        // Offered only where it can run.
+        $options = $this->driverOptions($name, herd: (new HerdEnvironment)->hasCommand('herd'), lerd: (new LerdEnvironment)->hasCommand('lerd'));
+
         $driver = $this->option('driver') ?? select(
             label: 'How would you like to run Saucebase?',
-            // Offered only where it can run.
-            options: $this->driverOptions($name, herd: (new HerdEnvironment)->hasCommand('herd')),
-            default: $this->savedDriverPreference() ?? 'docker',
+            options: $options,
+            default: $this->defaultDriver($options),
         );
 
         return Environment::make($driver);
     }
 
+    /**
+     * The last install's driver, while it is still on offer: Herd or Lerd may be gone since.
+     *
+     * @param  array<string, string>  $options
+     */
+    protected function defaultDriver(array $options): string
+    {
+        $saved = $this->savedDriverPreference();
+
+        return $saved !== null && isset($options[$saved]) ? $saved : 'docker';
+    }
+
     /** @return array<string, string> */
-    protected function driverOptions(string $name, bool $herd): array
+    protected function driverOptions(string $name, bool $herd, bool $lerd): array
     {
         return [
             'docker' => 'Docker - recommended for real projects: MySQL, Redis, Mailpit, HTTPS',
             'native' => 'Native PHP - minimal setup, ideal for exploring',
-            ...($herd ? ['herd' => 'Laravel Herd - served at https://'.Str::slug($name).'.test'] : []),
+            ...($herd ? ['herd' => 'Laravel Herd - served at '.(new HerdEnvironment)->siteUrl(Str::slug($name))] : []),
+            ...($lerd ? ['lerd' => 'Lerd - served at '.(new LerdEnvironment)->siteUrl(Str::slug($name))] : []),
         ];
     }
 
-    /** Docker asks; Herd secures unless told not to; native serves plain HTTP. */
+    /** Docker asks; Herd and Lerd secure unless told not to; native serves plain HTTP. */
     protected function ssl(Environment $driver): ?bool
     {
-        return match ($driver->name()) {
-            'docker' => $this->resolveSsl($driver),
-            'herd' => $this->option('ssl') !== 'no',
+        return match (true) {
+            $driver->name() === 'docker' => $this->resolveSsl($driver),
+            $driver instanceof LinkedSiteEnvironment => $driver->canSecure() && $this->option('ssl') !== 'no',
             default => null,
+        };
+    }
+
+    /** Lerd runs the queue and scheduler unless told not to; other drivers aren't asked. */
+    protected function workers(Environment $driver): ?bool
+    {
+        if (! $driver instanceof LerdEnvironment) {
+            return null;
+        }
+
+        $option = $this->option('workers');
+
+        return match (true) {
+            is_string($option) && $option !== '' => filter_var($option, FILTER_VALIDATE_BOOLEAN),
+            (bool) $this->option('force') => true,
+            default => confirm(
+                label: 'Let Lerd run the queue and scheduler?',
+                default: true,
+                hint: 'Jobs and scheduled tasks run in the background while you work.',
+            ),
         };
     }
 
@@ -192,8 +231,8 @@ class NewCommand extends Command
 
         $answer = match (true) {
             is_string($option) && $option !== '' => $option,
-            // Herd serves every site at its own .test name.
-            $driver->name() === 'herd' => Str::slug($name).'.test',
+            // Herd and Lerd serve every site at its own name under their TLD.
+            $driver instanceof LinkedSiteEnvironment => Str::slug($name).'.'.$driver->tld(),
             (bool) $this->option('force') => 'localhost',
             default => text(
                 label: 'Which hostname will you use for this app?',
@@ -324,6 +363,7 @@ class NewCommand extends Command
         string $domain = 'localhost',
         ?string $appName = null,
         bool $demo = false,
+        ?bool $workers = null,
     ): array {
         $arguments = array_filter(['stack' => $stack]) + [
             '--path' => getcwd().'/'.$name,
@@ -334,6 +374,10 @@ class NewCommand extends Command
 
         if ($ssl !== null) {
             $arguments['--ssl'] = $ssl ? 'yes' : 'no';
+        }
+
+        if ($workers !== null) {
+            $arguments['--workers'] = $workers ? 'yes' : 'no';
         }
 
         if ($appName !== null) {
@@ -501,7 +545,7 @@ class NewCommand extends Command
 
         $driver = $config['driver'] ?? null;
 
-        return in_array($driver, ['docker', 'native'], true) ? $driver : null;
+        return is_string($driver) ? $driver : null;
     }
 
     protected function saveDriverPreference(string $driver): void

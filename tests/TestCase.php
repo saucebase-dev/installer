@@ -4,6 +4,7 @@ namespace Saucebase\Installer\Tests;
 
 use Illuminate\Console\Application as ConsoleApplication;
 use Illuminate\Console\Command;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Process\ProcessResult;
 use Illuminate\Support\Facades\Facade;
@@ -18,6 +19,8 @@ abstract class TestCase extends BaseTestCase
 {
     protected ConsoleApplication $console;
 
+    private ?string $realHome = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -26,17 +29,32 @@ abstract class TestCase extends BaseTestCase
         $this->console = Application::make();
 
         // A process a test did not fake fails the test instead of reaching the real
-        // docker, herd, mkcert, npm, composer or git on the developer's machine.
+        // docker, herd, lerd, mkcert, npm, composer or git on the developer's machine.
         // Laravel only refuses strays while faking, hence the empty fake.
         Process::preventStrayProcesses();
         Process::fake([]);
+
+        // Nor the developer's config files: ~/.config/saucebase, ~/.config/lerd.
+        $this->realHome = $_SERVER['HOME'] ?? null;
+        $_SERVER['HOME'] = sys_get_temp_dir().'/saucebase-home-'.uniqid();
+        mkdir($_SERVER['HOME']);
     }
 
     protected function tearDown(): void
     {
         Facade::clearResolvedInstances();
 
+        (new Filesystem)->deleteDirectory($_SERVER['HOME']);
+        $_SERVER['HOME'] = $this->realHome;
+
         parent::tearDown();
+    }
+
+    /** Lerd's own config, as `~/.config/lerd/config.yaml` holds it. */
+    protected function fakeLerdConfig(string $yaml): void
+    {
+        @mkdir($_SERVER['HOME'].'/.config/lerd', 0755, true);
+        file_put_contents($_SERVER['HOME'].'/.config/lerd/config.yaml', $yaml);
     }
 
     /** Every tool the installer looks up with `which` is installed. */
