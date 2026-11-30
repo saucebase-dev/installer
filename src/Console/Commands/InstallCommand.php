@@ -12,6 +12,7 @@ use Laravel\Prompts\Elements\ElementContract;
 use Saucebase\Installer\Console\Commands\Concerns\DisplaysBanner;
 use Saucebase\Installer\Environments\Environment;
 use Saucebase\Installer\Environments\HerdEnvironment;
+use Saucebase\Installer\Environments\LerdEnvironment;
 use Saucebase\Installer\ModuleRegistry;
 
 use function Laravel\Prompts\callout;
@@ -25,9 +26,10 @@ class InstallCommand extends Command
     protected $signature = 'install
                             {stack? : The frontend stack to install (vue or react)}
                             {--path= : The Saucebase application directory (defaults to the current directory)}
-                            {--driver= : Environment driver (docker, native, herd) — prompted if omitted}
+                            {--driver= : Environment driver (docker, native, herd, lerd) — prompted if omitted}
                             {--ssl= : Enable HTTPS with mkcert for docker (yes/no) — prompted if omitted}
                             {--domain= : Hostname the app is served on (e.g. myapp.test) — prompted if omitted}
+                            {--workers= : Let Lerd run the queue worker and scheduler (yes/no), prompted if omitted}
                             {--app-name= : What the app is called (defaults to its directory name)}
                             {--demo : Load demo content and demo users}
                             {--template= : A Saucebase template (vendor/name): installs it, the modules it requires, and its starting data}
@@ -152,6 +154,9 @@ class InstallCommand extends Command
                 ...((new HerdEnvironment)->hasCommand('herd')
                     ? ['herd' => 'Laravel Herd - served at https://<name>.test']
                     : []),
+                ...((new LerdEnvironment)->hasCommand('lerd')
+                    ? ['lerd' => 'Lerd - served at '.(new LerdEnvironment)->siteUrl('<name>')]
+                    : []),
             ],
             default: 'docker',
         );
@@ -227,7 +232,7 @@ class InstallCommand extends Command
     }
 
     /**
-     * A custom domain resolves only via /etc/hosts, Herd, Valet or dnsmasq. Say so
+     * A custom domain resolves only via /etc/hosts, Herd, Lerd, Valet or dnsmasq. Say so
      * rather than letting the browser fail after a successful install.
      */
     protected function warnWhenDomainDoesNotResolve(string $domain): void
@@ -870,7 +875,7 @@ class InstallCommand extends Command
             $command .= ' '.$this->selectedStack;
         }
 
-        // Herd's choice is only on the command line; Docker's comes back resolved.
+        // Herd's and Lerd's choice is only on the command line; Docker's comes back resolved.
         if (! isset($resumeOptions['--ssl']) && ($ssl = $this->optionOrNull('ssl'))) {
             $resumeOptions['--ssl'] = $ssl;
         }

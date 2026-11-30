@@ -19,6 +19,7 @@ abstract class Environment
             'docker' => new DockerEnvironment,
             'native' => new NativeEnvironment,
             'herd' => new HerdEnvironment,
+            'lerd' => new LerdEnvironment,
             default => throw new \InvalidArgumentException("Unknown driver: {$name}"),
         };
     }

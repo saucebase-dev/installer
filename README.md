@@ -19,6 +19,7 @@ saucebase new my-app
 - **Docker driver:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker Engine with the Compose plugin; [mkcert](https://github.com/FiloSottile/mkcert) only if you enable SSL
 - **Native driver:** a local PHP capable of running the app; the CLI points you to [php.new](https://php.new) if anything is missing
 - **Herd driver:** [Laravel Herd](https://herd.laravel.com); offered in the prompt only when the `herd` command is found
+- **Lerd driver:** [Lerd](https://github.com/lerd-env/lerd); offered in the prompt only when the `lerd` command is found
 
 The CLI **checks and instructs** for prerequisites — it never installs them for you.
 
@@ -48,9 +49,10 @@ Runs a self-update check, then collects every choice upfront (driver → SSL if 
 
 | Option | Description |
 |--------|-------------|
-| `--driver=docker\|native\|herd` | Environment driver (skips the prompt) |
+| `--driver=docker\|native\|herd\|lerd` | Environment driver (skips the prompt) |
 | `--stack=vue\|react` | Frontend stack (skips the prompt) |
 | `--ssl=yes\|no` | Enable HTTPS via mkcert, Docker only (skips the prompt) |
+| `--workers=yes\|no` | Lerd only: let Lerd run the queue worker and scheduler (skips the prompt; default yes, also when non-interactive) |
 | `--modules=auth,billing` | Install specific modules by name, or `none` to skip modules |
 | `--all-modules` | Install every module compatible with the stack |
 | `--using=vendor/skeleton` | Use a different starter kit instead of `saucebase/saucebase` |
@@ -90,6 +92,8 @@ Takes an optional `stack` argument (`vue`/`react`) and the same `--driver`, `--s
 
 **Herd driver** — the native install, then `herd link` and (unless `--ssl=no`) `herd secure`, so the app is served at `https://<name>.test`. The name comes from a `.test` `--domain`, otherwise the directory. With `npm run dev` running, Vite renders pages on the server. With built assets only, Herd doesn't start the renderer, so pages render in the browser until you run `php artisan inertia:start-ssr`.
 
+**Lerd driver** — the same as Herd, with `lerd link` and `lerd secure`. It doesn't run `lerd env`, so the app keeps the SQLite database the native install set up. To move it to Lerd's MySQL or Postgres, run `lerd env` in the app. Unless `--workers=no`, it then runs `lerd queue:start` and `lerd schedule:start`, so jobs and scheduled tasks run in the background. The queue worker keeps the code it started with: after you edit a job, run `php artisan queue:restart`. A worker that doesn't start is listed as a next step; the install still completes. The domain follows Lerd's own config (`~/.config/lerd/config.yaml`): its `dns.tld`, or `http://<name>.localhost` without HTTPS when Lerd's DNS is off (`lerd dns:disable`).
+
 Every driver ends by building the frontend (`npm install && npm run build`) when npm is available, then checks the app boots before reporting the install complete.
 
 ---
@@ -125,7 +129,7 @@ Copies the framework's config (`package.json`, `vite.config.js`, `tsconfig.json`
 
 ### SQLite: "database is locked"
 
-The native and Herd drivers use SQLite. By default it doesn't wait when another request or a queue worker is writing, and the second write fails. In `config/database.php`, under `sqlite`, set:
+The native, Herd and Lerd drivers use SQLite. By default it doesn't wait when another request or a queue worker is writing, and the second write fails. In `config/database.php`, under `sqlite`, set:
 
 ```php
 'busy_timeout' => 5000,

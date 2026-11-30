@@ -7,7 +7,7 @@ use Saucebase\Installer\Console\Commands\InstallCommand;
 use Saucebase\Installer\Tests\TestCase;
 
 /**
- * The installer drives docker, herd, mkcert, npm, composer and git. Under test,
+ * The installer drives docker, herd, lerd, mkcert, npm, composer and git. Under test,
  * a process nobody faked fails the test instead of reaching the real tool.
  */
 class ProcessGuardTest extends TestCase

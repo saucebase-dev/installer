@@ -75,7 +75,7 @@ composer install
 **`StackCommand`** — Vue/React selection. Takes `--path`; `basePath`/`jsRoot` resolve from `--path` (or an injected constructor path in tests) at `handle()` time. Supports `--dev` (contributor mode — config only, keeps both dirs, uses git skip-worktree) and `--reset`.
 
 ### Drivers
-`src/Environments/`: `Environment` (abstract base + `make()` factory), `DockerEnvironment`, `NativeEnvironment`. Add a driver (Valet, Herd, Sail) by extending `Environment` and adding a `match` arm to `Environment::make()`.
+`src/Environments/`: `Environment` (abstract base + `make()` factory), `DockerEnvironment`, `NativeEnvironment`, and `LinkedSiteEnvironment` (native install, then `<tool> link` / `<tool> secure` at `<site>.test`) with its two drivers `HerdEnvironment` and `LerdEnvironment`, which only name the tool. Add a driver by extending `Environment` (or `LinkedSiteEnvironment` for another tool with `link`/`secure`) and adding a `match` arm to `Environment::make()`.
 
 ## Testing
 
