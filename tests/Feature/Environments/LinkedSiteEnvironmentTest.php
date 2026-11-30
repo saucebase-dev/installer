@@ -162,6 +162,29 @@ class LinkedSiteEnvironmentTest extends TestCase
         $this->assertContains("Lerd's DNS is off, so there is no HTTPS. For `https://shop.test`: `lerd dns:enable && lerd secure`", $this->steps($env, $command));
     }
 
+    /** Lerd reads its config as YAML: a blank line inside `dns:` keeps the block's settings. */
+    public function test_a_blank_line_in_lerds_dns_block_keeps_it_off(): void
+    {
+        $this->fakeLerdConfig("dns:\n\n    enabled: false\n    tld: test\n");
+        $command = $this->command(installs: true, domain: 'shop.localhost');
+
+        (new LerdEnvironment)->run($command);
+
+        $this->assertSame(['lerd link shop'], $command->ran);
+        $this->assertStringContainsString('APP_URL=http://shop.localhost', (string) file_get_contents($this->app.'/.env'));
+    }
+
+    /** Lerd allows a dotted suffix: the site is served under all of it. */
+    public function test_lerd_serves_the_app_under_a_dotted_tld(): void
+    {
+        $this->fakeLerdConfig("dns:\n    enabled: true\n    tld: internal.example.com\n");
+        $command = $this->command(installs: true, domain: 'shop.internal.example.com');
+
+        (new LerdEnvironment)->run($command);
+
+        $this->assertStringContainsString('APP_URL=https://shop.internal.example.com', (string) file_get_contents($this->app.'/.env'));
+    }
+
     public function test_lerd_serves_the_app_at_its_configured_tld(): void
     {
         $this->fakeLerdConfig("dns:\n    enabled: true\n    tld: dev\n");

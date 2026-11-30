@@ -100,7 +100,9 @@ class NewCommand extends Command
         // Laravel's installer has just printed its own next steps; ours come at the end.
         $this->line('  Laravel is ready. Now setting up Saucebase…');
 
-        $arguments = $this->installArguments($name, $driver, $stack, $ssl, $modules, $domain, $appName, $demo, $workers);
+        $arguments = $this->installArguments(
+            $name, $driver, $stack, $ssl, $modules, $domain, $appName, $demo, $workers,
+        );
         $result = $this->call('install', $arguments);
 
         if ($result === self::SUCCESS) {
@@ -142,7 +144,11 @@ class NewCommand extends Command
     protected function resolveDriver(string $name): Environment
     {
         // Offered only where it can run.
-        $options = $this->driverOptions($name, herd: (new HerdEnvironment)->hasCommand('herd'), lerd: (new LerdEnvironment)->hasCommand('lerd'));
+        $options = $this->driverOptions(
+            $name,
+            herd: (new HerdEnvironment)->hasCommand('herd'),
+            lerd: (new LerdEnvironment)->hasCommand('lerd'),
+        );
 
         $driver = $this->option('driver') ?? select(
             label: 'How would you like to run Saucebase?',

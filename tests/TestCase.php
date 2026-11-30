@@ -9,6 +9,7 @@ use Illuminate\Process\PendingProcess;
 use Illuminate\Process\ProcessResult;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Process;
+use Laravel\Prompts\Prompt;
 use PHPUnit\Framework\TestCase as BaseTestCase;
 use Saucebase\Installer\Console\Application;
 use Symfony\Component\Console\Input\StringInput;
@@ -33,6 +34,11 @@ abstract class TestCase extends BaseTestCase
         // Laravel only refuses strays while faking, hence the empty fake.
         Process::preventStrayProcesses();
         Process::fake([]);
+
+        // Nor the terminal: Prompts keeps its interactive mode in a static, set from the
+        // TTY or by whichever test ran last (`Prompt::fake()` turns it on). Each test
+        // starts without one; a test that types into a prompt calls `Prompt::fake()`.
+        Prompt::interactive(false);
 
         // Nor the developer's config files: ~/.config/saucebase, ~/.config/lerd.
         $this->realHome = $_SERVER['HOME'] ?? null;

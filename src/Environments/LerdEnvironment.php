@@ -3,6 +3,8 @@
 namespace Saucebase\Installer\Environments;
 
 use Saucebase\Installer\Console\Commands\InstallCommand;
+use Symfony\Component\Yaml\Exception\ParseException;
+use Symfony\Component\Yaml\Yaml;
 
 use function Laravel\Prompts\confirm;
 
@@ -41,19 +43,26 @@ class LerdEnvironment extends LinkedSiteEnvironment
 
     /**
      * The `dns:` block of Lerd's config: `enabled` and `tld`. Lerd has no command that
-     * prints them, so the file is read. Missing, Lerd's defaults: on, `test`.
+     * prints them, so the file is read, as YAML like Lerd reads it. Missing or unreadable, Lerd's defaults: on, `test`.
      *
      * @return array{enabled: bool, tld: string}
      */
     private function dns(): array
     {
         $home = $_SERVER['HOME'] ?? (getenv('HOME') ?: sys_get_temp_dir());
-        $config = (string) @file_get_contents($home.'/.config/lerd/config.yaml');
-        $block = preg_match('/^dns:[^\n]*\n((?:[ \t]+[^\n]*\n?)*)/m', $config, $m) === 1 ? $m[1] : '';
+
+        try {
+            $config = Yaml::parse((string) @file_get_contents($home.'/.config/lerd/config.yaml'));
+        } catch (ParseException) {
+            $config = null;
+        }
+
+        $dns = is_array($config) && is_array($config['dns'] ?? null) ? $config['dns'] : [];
+        $tld = is_string($dns['tld'] ?? null) ? trim($dns['tld'], " \t.") : '';
 
         return [
-            'enabled' => preg_match('/^\s+enabled:\s*false\b/m', $block) !== 1,
-            'tld' => preg_match('/^\s+tld:\s*["\']?([a-z0-9-]+)/m', $block, $tld) === 1 ? $tld[1] : 'test',
+            'enabled' => ($dns['enabled'] ?? true) !== false,
+            'tld' => $tld !== '' ? $tld : 'test',
         ];
     }
 
@@ -93,15 +102,18 @@ class LerdEnvironment extends LinkedSiteEnvironment
     protected function nextSteps(InstallCommand $command): array
     {
         $site = basename((string) $this->readEnvValue($command, 'APP_HOST'), '.localhost');
+        $https = "https://{$site}.{$this->dns()['tld']}";
         $dnsOff = $this->canSecure() ? [] : [
-            "Lerd's DNS is off, so there is no HTTPS. For `https://{$site}.{$this->dns()['tld']}`: `lerd dns:enable && lerd secure`",
+            "Lerd's DNS is off, so there is no HTTPS. For `{$https}`: `lerd dns:enable && lerd secure`",
         ];
+        $names = array_map(fn (string $w): string => self::WORKERS[$w], $this->notStarted);
+        $starts = array_map(fn (string $w): string => "lerd {$w}:start", $this->notStarted);
 
         return [...parent::nextSteps($command), ...$dnsOff, match (true) {
             ! $this->workers => 'Run the queue and scheduler: `lerd queue:start && lerd schedule:start`',
-            $this->notStarted === [] => 'Lerd runs the queue and scheduler. After you edit a job: `php artisan queue:restart`',
-            default => 'Run the '.implode(' and ', array_map(fn (string $w): string => self::WORKERS[$w], $this->notStarted)).': `'
-                .implode(' && ', array_map(fn (string $w): string => "lerd {$w}:start", $this->notStarted)).'`',
+            $this->notStarted === [] => 'Lerd runs the queue and scheduler. '
+                .'After you edit a job: `php artisan queue:restart`',
+            default => 'Run the '.implode(' and ', $names).': `'.implode(' && ', $starts).'`',
         }];
     }
 
