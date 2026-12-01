@@ -889,7 +889,7 @@ class InstallCommand extends Command
         }
 
         foreach ($resumeOptions as $option => $value) {
-            $command .= " {$option}={$value}";
+            $command .= " {$option}=".$this->quotePath((string) $value);
         }
 
         // Free text: quoted, so a name with spaces or quotes survives the shell.
@@ -898,23 +898,23 @@ class InstallCommand extends Command
         }
 
         if ($this->domain !== null) {
-            $command .= ' --domain='.$this->domain;
+            $command .= ' --domain='.$this->quotePath($this->domain);
         }
 
         if ($modules = $this->resumeModules()) {
-            $command .= ' --modules='.$modules;
+            $command .= ' --modules='.$this->quotePath($modules);
         }
 
         if ($template = $this->optionOrNull('template')) {
-            $command .= ' --template='.$template;
+            $command .= ' --template='.$this->quotePath((string) $template);
         }
 
         if ($state = $this->optionOrNull('state')) {
-            $command .= ' --state='.$state;
+            $command .= ' --state='.$this->quotePath((string) $state);
         }
 
         if ($make = $this->optionOrNull('make-template')) {
-            $command .= ' --make-template='.$make;
+            $command .= ' --make-template='.$this->quotePath((string) $make);
         }
 
         foreach (['all-modules', 'dev', 'fresh', 'force', 'demo'] as $flag) {
@@ -944,9 +944,9 @@ class InstallCommand extends Command
         return $this->selectedModules ? implode(',', $this->selectedModules) : null;
     }
 
-    /** Quote only when needed, but quote safely: paths can contain $, backticks or quotes. */
+    /** Quote only when needed, but quote safely: paths and typed values can contain $, backticks or quotes. */
     protected function quotePath(string $path): string
     {
-        return preg_match('#^[A-Za-z0-9._/@:+-]+$#', $path) === 1 ? $path : escapeshellarg($path);
+        return preg_match('#^[A-Za-z0-9._/@:,+-]+$#', $path) === 1 ? $path : escapeshellarg($path);
     }
 }

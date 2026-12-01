@@ -87,6 +87,15 @@ class InstallCommandResumeTest extends TestCase
         $this->assertStringContainsString('--template=saucebase/uptime --state=agency', $resume);
     }
 
+    /** Every typed value survives the shell, not only the app name; plain ones stay unquoted. */
+    public function test_resume_command_quotes_any_value_the_shell_would_split(): void
+    {
+        $resume = $this->command(['path' => '/tmp/app', 'template' => 'saucebase/uptime', 'state' => "a b's"])->resumeCommand();
+
+        $this->assertStringContainsString("--state='a b'\\''s'", $resume);
+        $this->assertStringContainsString('--template=saucebase/uptime', $resume);
+    }
+
     public function test_resume_command_drops_the_cd_when_the_target_is_the_current_directory(): void
     {
         $resume = $this->command(['path' => getcwd()])->resumeCommand(['--driver' => 'native']);
