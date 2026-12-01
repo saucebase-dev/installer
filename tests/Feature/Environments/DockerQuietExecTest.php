@@ -21,6 +21,11 @@ class DockerQuietExecTest extends TestCase
             /** @var string[] */
             public array $printed = [];
 
+            public function reason(): ?string
+            {
+                return $this->lastFailure;
+            }
+
             public function line($string, $style = null, $verbosity = null): void
             {
                 $this->printed[] = $string;
@@ -36,8 +41,12 @@ class DockerQuietExecTest extends TestCase
             }
         };
 
+        $this->command = $command;
+
         return [$docker->quietly($command), $command->printed];
     }
+
+    private TestableInstallCommand $command;
 
     public function test_a_quiet_command_prints_nothing_when_it_succeeds(): void
     {
@@ -61,5 +70,13 @@ class DockerQuietExecTest extends TestCase
 
         Process::assertRan(fn ($process) => $process->command === ['docker', 'compose', 'exec', '-T', 'app', 'php', 'artisan', 'migrate']
             && $process->path === sys_get_temp_dir());
+    }
+
+    /** The boot check's warning names this command's error, not an earlier step's (the build's). */
+    public function test_a_failed_command_is_the_reason_the_next_warning_gives(): void
+    {
+        $this->execQuietly('', 'Class "App\\Providers\\ModuleServiceProvider" not found', 1);
+
+        $this->assertSame('Class "App\\Providers\\ModuleServiceProvider" not found', $this->command->reason());
     }
 }

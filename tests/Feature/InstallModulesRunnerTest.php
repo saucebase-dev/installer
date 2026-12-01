@@ -153,6 +153,43 @@ class InstallModulesRunnerTest extends TestCase
         }
     }
 
+    /** A driver's step (Lerd's or Herd's `secure`) fails with its tool's reason too. */
+    public function test_a_failed_driver_step_shows_its_tools_error(): void
+    {
+        Process::fake(['*' => Process::result(errorOutput: "nginx: [emerg] open() \"/etc/nginx/conf.d/shop.test.conf\" failed\nnginx: configuration file /etc/nginx/nginx.conf test failed\n", exitCode: 1)]);
+        $command = new class extends TestableInstallCommand
+        {
+            /** @var string[] */
+            public array $warnings = [];
+
+            public function secure(): bool
+            {
+                $warnings = &$this->warnings;
+                $this->components = new class($warnings)
+                {
+                    /** @param  string[]  $warnings */
+                    public function __construct(private array &$warnings) {}
+
+                    public function warn(string $message): void
+                    {
+                        $this->warnings[] = $message;
+                    }
+                };
+
+                if ($this->runProcess(['lerd', 'secure', 'shop'])) {
+                    return true;
+                }
+                $this->warnFailed('Securing the site with Lerd');
+
+                return false;
+            }
+        };
+        $command->fakeOptions = ['path' => $this->tmp];
+
+        $this->assertFalse($command->secure());
+        $this->assertSame(["Securing the site with Lerd failed:\nnginx: [emerg] open() \"/etc/nginx/conf.d/shop.test.conf\" failed\nnginx: configuration file /etc/nginx/nginx.conf test failed"], $command->warnings);
+    }
+
     /** A failed step shows why, not only how to run it again. */
     public function test_a_failed_step_shows_its_error(): void
     {

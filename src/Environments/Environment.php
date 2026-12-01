@@ -3,6 +3,7 @@
 namespace Saucebase\Installer\Environments;
 
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\ProcessUtils;
 use Saucebase\Installer\Console\Commands\InstallCommand;
 
 abstract class Environment
@@ -47,7 +48,7 @@ abstract class Environment
             // A module that doesn't fit the installed core installs fine and then breaks
             // every request, so "complete" waits until the app has actually booted.
             if (! $this->artisan($command, ['about', '--only=environment'])) {
-                $result = $this->fail('Checking the app boots');
+                $result = $this->failWithReason($command, 'Checking the app boots');
             }
         }
 
@@ -101,6 +102,14 @@ abstract class Environment
         return $result->successful() ? $result->output() : null;
     }
 
+    /** fail() after a command: its output says why, the failure box only names the step. */
+    protected function failWithReason(InstallCommand $command, string $step): int
+    {
+        $command->warnFailed($step);
+
+        return $this->fail($step);
+    }
+
     /** Record which step failed, then return FAILURE for boot() to propagate. */
     protected function fail(string $step): int
     {
@@ -133,7 +142,7 @@ abstract class Environment
         // Relative under the current directory, and quoted only where the shell would split it.
         $path = str_starts_with($target, $cwd.'/') ? substr($target, strlen($cwd) + 1) : $target;
 
-        return ['cd '.(preg_match('#^[\w./-]+$#', $path) === 1 ? $path : escapeshellarg($path))];
+        return ['cd '.(preg_match('#^[\w./-]+$#', $path) === 1 ? $path : ProcessUtils::escapeArgument($path))];
     }
 
     private function normalizePath(string $path): string

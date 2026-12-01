@@ -705,7 +705,7 @@ class DockerEnvironment extends Environment
             $command->line(trim($result->output().$result->errorOutput()));
         }
 
-        return $result->successful();
+        return $command->remember($result);
     }
 
     protected function generateAppKey(InstallCommand $command): bool
