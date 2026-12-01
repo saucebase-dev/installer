@@ -5,6 +5,7 @@ namespace Saucebase\Installer\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\ProcessUtils;
 
 use function Laravel\Prompts\select;
 
@@ -140,7 +141,7 @@ class StackCommand extends Command
     {
         return realpath($this->basePath) === realpath((string) getcwd())
             ? $command
-            : 'cd '.escapeshellarg($this->basePath)." && {$command}";
+            : 'cd '.ProcessUtils::escapeArgument($this->basePath)." && {$command}";
     }
 
     private function runReset(): int

@@ -71,6 +71,14 @@ class InstallCommandResumeTest extends TestCase
         $this->assertStringContainsString("--app-name='Joe'\\''s \$hop'", $resume);
     }
 
+    /** Quoted byte for byte: escapeshellarg drops what a C locale can't read (Linux), so `Café` became `Caf`. */
+    public function test_resume_command_keeps_a_non_ascii_name_whole(): void
+    {
+        $resume = $this->command(['path' => '/tmp/app', 'app-name' => 'Café São'])->resumeCommand();
+
+        $this->assertStringContainsString("--app-name='Café São'", $resume);
+    }
+
     /** Herd's `--ssl=no` came from the command line; the driver doesn't add it, so the command must. */
     public function test_resume_command_keeps_an_ssl_choice_the_driver_does_not_carry(): void
     {

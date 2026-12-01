@@ -6,6 +6,7 @@ use Illuminate\Console\Command;
 use Illuminate\Console\View\TaskResult;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\ProcessUtils;
 use Illuminate\Support\Str;
 use Laravel\Prompts\Elements\Element;
 use Laravel\Prompts\Elements\ElementContract;
@@ -125,7 +126,8 @@ class InstallCommand extends Command
     /** The install task that failed, named in the failure box when the driver didn't name a step. */
     protected ?string $failedTask = null;
 
-    private function remember(ProcessResult $result): bool
+    /** Keeps a failed step's output for warnFailed(); drivers that run their own processes call it too. */
+    public function remember(ProcessResult $result): bool
     {
         $this->lastFailure = $result->successful() ? null : trim($result->output()."\n".$result->errorOutput());
 
@@ -894,7 +896,7 @@ class InstallCommand extends Command
 
         // Free text: quoted, so a name with spaces or quotes survives the shell.
         if ($name = $this->optionOrNull('app-name')) {
-            $command .= ' --app-name='.escapeshellarg($name);
+            $command .= ' --app-name='.ProcessUtils::escapeArgument($name);
         }
 
         if ($this->domain !== null) {
@@ -947,6 +949,6 @@ class InstallCommand extends Command
     /** Quote only when needed, but quote safely: paths and typed values can contain $, backticks or quotes. */
     protected function quotePath(string $path): string
     {
-        return preg_match('#^[A-Za-z0-9._/@:,+-]+$#', $path) === 1 ? $path : escapeshellarg($path);
+        return preg_match('#^[A-Za-z0-9._/@:,+-]+$#', $path) === 1 ? $path : ProcessUtils::escapeArgument($path);
     }
 }
