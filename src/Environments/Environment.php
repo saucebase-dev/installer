@@ -47,7 +47,7 @@ abstract class Environment
             // A module that doesn't fit the installed core installs fine and then breaks
             // every request, so "complete" waits until the app has actually booted.
             if (! $this->artisan($command, ['about', '--only=environment'])) {
-                $result = $this->fail('Checking the app boots');
+                $result = $this->failWithReason($command, 'Checking the app boots');
             }
         }
 
@@ -99,6 +99,14 @@ abstract class Environment
         $result = Process::path($command->targetPath())->timeout(120)->run([PHP_BINARY, $command->path('artisan'), ...$args]);
 
         return $result->successful() ? $result->output() : null;
+    }
+
+    /** fail() after a command: its output says why, the failure box only names the step. */
+    protected function failWithReason(InstallCommand $command, string $step): int
+    {
+        $command->warnFailed($step);
+
+        return $this->fail($step);
     }
 
     /** Record which step failed, then return FAILURE for boot() to propagate. */

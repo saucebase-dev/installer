@@ -88,6 +88,20 @@ class LinkedSiteEnvironmentTest extends TestCase
         $this->assertStringContainsString("APP_URL=http://{$site}.test", (string) file_get_contents($this->app.'/.env'));
     }
 
+    /** The failure box names the step; the tool's own output above it says why. */
+    #[DataProvider('drivers')]
+    public function test_a_failed_link_or_secure_says_why(string $name): void
+    {
+        $tool = ucfirst($name);
+
+        foreach (["{$name} link shop" => "Linking the site to {$tool}", "{$name} secure shop" => "Securing the site with {$tool}"] as $failing => $step) {
+            $command = $this->command(installs: true, domain: 'shop.test', failing: [$failing]);
+
+            $this->assertSame(Command::FAILURE, Environment::make($name)->run($command));
+            $this->assertSame([$step], $command->warned);
+        }
+    }
+
     #[DataProvider('drivers')]
     public function test_a_failed_install_is_not_linked(string $name): void
     {
@@ -225,6 +239,9 @@ class LinkedSiteEnvironmentTest extends TestCase
             /** @var list<string> */
             public array $ran = [];
 
+            /** @var list<string> */
+            public array $warned = [];
+
             /**
              * @param  array<string, string|null>  $options
              * @param  list<string>  $failing
@@ -258,6 +275,11 @@ class LinkedSiteEnvironmentTest extends TestCase
                 $this->ran[] = $line = implode(' ', $command);
 
                 return ! in_array($line, $this->failing, true);
+            }
+
+            public function warnFailed(string $label): void
+            {
+                $this->warned[] = $label;
             }
 
             public function promptForModules(): void {}

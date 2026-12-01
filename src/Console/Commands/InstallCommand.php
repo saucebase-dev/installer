@@ -743,19 +743,27 @@ class InstallCommand extends Command
         });
 
         if (! $ok) {
-            // ANSI codes and blank lines out; the end of the output is where the reason is.
-            $why = collect(explode("\n", (string) preg_replace('/\e\[[0-9;]*m/', '', (string) $this->lastFailure)))
-                ->map(fn (string $line) => trim($line))->filter()
-                // Composer's progress, per-package and usage lines bury the reason.
-                ->reject(fn (string $line) => (bool) preg_match('/^(\d+(\/\d+)? \[|- (Installing|Downloading|Locking|Excluded)|require \[|Loading composer|Updating dependencies|Lock file operations|Writing lock file|Installing dependencies|Package operations|Generating .*autoload)/', $line))
-                ->take(-12)->implode("\n");
-            // The reason only: the failure box's resume command reruns this step and every
-            // one after it (the build, HTTPS); re-running this one alone would skip them.
             $this->failedTask = $label;
-            $this->components->warn("{$label} failed".($why !== '' ? ":\n{$why}" : '.'));
+            $this->warnFailed($label);
         }
 
         return $ok;
+    }
+
+    /**
+     * Says why the last command failed, above the failure box that names `$label`. The
+     * reason only: the box's resume command reruns this step and every one after it (the
+     * build, HTTPS); re-running this one alone would skip them.
+     */
+    public function warnFailed(string $label): void
+    {
+        // ANSI codes and blank lines out; the end of the output is where the reason is.
+        $why = collect(explode("\n", (string) preg_replace('/\e\[[0-9;]*m/', '', (string) $this->lastFailure)))
+            ->map(fn (string $line) => trim($line))->filter()
+            // Composer's progress, per-package and usage lines bury the reason.
+            ->reject(fn (string $line) => (bool) preg_match('/^(\d+(\/\d+)? \[|- (Installing|Downloading|Locking|Excluded)|require \[|Loading composer|Updating dependencies|Lock file operations|Writing lock file|Installing dependencies|Package operations|Generating .*autoload)/', $line))
+            ->take(-12)->implode("\n");
+        $this->components->warn("{$label} failed".($why !== '' ? ":\n{$why}" : '.'));
     }
 
     /**

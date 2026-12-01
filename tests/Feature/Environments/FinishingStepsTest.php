@@ -70,6 +70,7 @@ class FinishingStepsTest extends TestCase
 
         $this->assertNull($command->steps, 'no success callout');
         $this->assertSame('Checking the app boots', $command->failedStep);
+        $this->assertSame(['Checking the app boots: Class "App\Providers\ModuleServiceProvider" not found'], $command->warnings);
     }
 
     private function environment(): NativeEnvironment
@@ -112,6 +113,11 @@ class FinishingStepsTest extends TestCase
             public function displayFailure(?string $step = null, array $resumeOptions = []): void
             {
                 $this->failedStep = $step;
+            }
+
+            public function warnFailed(string $label): void
+            {
+                $this->warnings[] = "{$label}: {$this->lastFailure}";
             }
 
             public function warn($string, $verbosity = null): void

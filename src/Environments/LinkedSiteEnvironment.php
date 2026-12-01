@@ -32,11 +32,11 @@ abstract class LinkedSiteEnvironment extends NativeEnvironment
         $site = $this->site($command);
 
         if (! $command->runProcess([$this->name(), 'link', $site])) {
-            return $this->fail("Linking the site to {$this->tool()}");
+            return $this->failWithReason($command, "Linking the site to {$this->tool()}");
         }
 
         if ($this->secure($command) && ! $command->runProcess([$this->name(), 'secure', $site])) {
-            return $this->fail("Securing the site with {$this->tool()}");
+            return $this->failWithReason($command, "Securing the site with {$this->tool()}");
         }
 
         $env = (string) file_get_contents($command->path('.env'));
