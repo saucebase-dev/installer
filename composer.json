@@ -1,7 +1,23 @@
 {
   "$schema": "https://getcomposer.org/schema.json",
   "name": "saucebase/installer",
-  "description": "The Saucebase application installer.",
+  "description": "The saucebase CLI: creates a Laravel SaaS app from the Saucebase starter kit and sets it up on Docker, native PHP, Laravel Herd or Lerd, with Vue or React and the modules you pick.",
+  "keywords": [
+    "saucebase",
+    "laravel",
+    "laravel-installer",
+    "cli",
+    "installer",
+    "scaffolding",
+    "laravel-starter-kit",
+    "saas-starter-kit",
+    "composer",
+    "docker",
+    "laravel-herd",
+    "lerd",
+    "php-cli"
+  ],
+  "homepage": "https://saucebase-dev.github.io/docs/",
   "type": "library",
   "license": "MIT",
   "require": {
