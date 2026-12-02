@@ -689,6 +689,9 @@ class InstallCommand extends Command
             $this->demoPassword();
         }
 
+        // Here, not in the task label: a long list wraps the label and pushes its DONE off the line.
+        $this->line('  Modules: '.implode(', ', array_map(fn (string $package) => Str::after($package, '/'), $selected)));
+
         return $this->runInstallTask('Installing modules', [
             'php',
             'artisan',

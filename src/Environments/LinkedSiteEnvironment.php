@@ -30,6 +30,17 @@ abstract class LinkedSiteEnvironment extends NativeEnvironment
         }
 
         $site = $this->site($command);
+        $env = (string) file_get_contents($command->path('.env'));
+        $env = InstallCommand::setEnvLine($env, 'APP_HOST', "{$site}.{$this->tld()}");
+        $env = InstallCommand::setEnvLine($env, 'APP_URL', $this->siteUrl($site, $this->secure($command)));
+        file_put_contents($command->path('.env'), $env);
+
+        return InstallCommand::SUCCESS;
+    }
+
+    protected function serve(InstallCommand $command): int
+    {
+        $site = $this->site($command);
 
         if (! $command->runProcess([$this->name(), 'link', $site])) {
             return $this->failWithReason($command, "Linking the site to {$this->tool()}");
@@ -38,11 +49,6 @@ abstract class LinkedSiteEnvironment extends NativeEnvironment
         if ($this->secure($command) && ! $command->runProcess([$this->name(), 'secure', $site])) {
             return $this->failWithReason($command, "Securing the site with {$this->tool()}");
         }
-
-        $env = (string) file_get_contents($command->path('.env'));
-        $env = InstallCommand::setEnvLine($env, 'APP_HOST', "{$site}.{$this->tld()}");
-        $env = InstallCommand::setEnvLine($env, 'APP_URL', $this->siteUrl($site, $this->secure($command)));
-        file_put_contents($command->path('.env'), $env);
 
         return InstallCommand::SUCCESS;
     }

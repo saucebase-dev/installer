@@ -2,6 +2,7 @@
 
 namespace Saucebase\Installer\Environments;
 
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\ProcessUtils;
 use Saucebase\Installer\Console\Commands\InstallCommand;
@@ -40,16 +41,25 @@ abstract class Environment
 
         $command->promptForModules();
 
-        $result = $this->boot($command);
+        try {
+            $result = $this->boot($command);
 
-        if ($result === InstallCommand::SUCCESS) {
-            $this->frontendBuilt = $this->buildFrontend($command);
+            if ($result === InstallCommand::SUCCESS) {
+                $this->frontendBuilt = $this->buildFrontend($command);
+                // Served only once built: a request before the build finds no manifest and 500s.
+                $result = $this->serve($command);
+            }
 
             // A module that doesn't fit the installed core installs fine and then breaks
             // every request, so "complete" waits until the app has actually booted.
-            if (! $this->artisan($command, ['about', '--only=environment'])) {
+            if ($result === InstallCommand::SUCCESS && ! $this->artisan($command, ['about', '--only=environment'])) {
                 $result = $this->failWithReason($command, 'Checking the app boots');
             }
+        } catch (ProcessTimedOutException $e) {
+            // Any step's command, on any driver: without this the install ends on a stack trace.
+            $line = str_replace("'", '', $e->result->command());
+            $command->warn("`{$line}` ran longer than {$e->exceededTimeout()} seconds, so it was stopped.");
+            $result = $this->fail("Running `{$line}`");
         }
 
         if ($result === InstallCommand::SUCCESS) {
@@ -82,6 +92,12 @@ abstract class Environment
         $command->warn('Building the frontend failed. Run `npm install && npm run build` in the app to see why.');
 
         return false;
+    }
+
+    /** Makes the built app reachable (a site server's link). Nothing for most drivers. */
+    protected function serve(InstallCommand $command): int
+    {
+        return InstallCommand::SUCCESS;
     }
 
     /** @param  string[]  $args */

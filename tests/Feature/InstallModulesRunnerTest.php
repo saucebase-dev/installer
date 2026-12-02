@@ -64,6 +64,8 @@ class InstallModulesRunnerTest extends TestCase
             {
                 return $this;
             }
+
+            public function line($string, $style = null, $verbosity = null): void {}
         };
         $command->fakeOptions = ['path' => $this->tmp, 'demo' => true];
 
@@ -85,6 +87,46 @@ class InstallModulesRunnerTest extends TestCase
         $this->assertTrue($ok);
         $this->assertSame(['php artisan saucebase:module-install blog roadmap --no-interaction --state=showcase'], $ran);
         $this->assertStringContainsString('DEMO_PASSWORD=', (string) file_get_contents($this->tmp.'/.env'));
+    }
+
+    /** The task line only says "Installing modules": the line above it says which. */
+    public function test_it_names_the_modules_it_installs(): void
+    {
+        $command = new class extends TestableInstallCommand
+        {
+            /** @var string[] */
+            public array $printed = [];
+
+            public function installWith(array $selected): bool
+            {
+                $this->components = new class
+                {
+                    public function task(string $label, callable $task): void
+                    {
+                        $task();
+                    }
+
+                    public function warn(string $message): void {}
+                };
+
+                return InstallCommand::doInstallModules($selected, fn (): bool => true);
+            }
+
+            public function line($string, $style = null, $verbosity = null): void
+            {
+                $this->printed[] = $string;
+            }
+
+            public function newLine($count = 1): static
+            {
+                return $this;
+            }
+        };
+        $command->fakeOptions = ['path' => $this->tmp];
+
+        $command->installWith(['saucebase/auth', 'saucebase/ai-chat']);
+
+        $this->assertContains('  Modules: auth, ai-chat', $command->printed);
     }
 
     /** Core's template-install requires the template with its modules and copies its stubs; no demo unless asked. */
