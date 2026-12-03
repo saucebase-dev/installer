@@ -63,6 +63,18 @@ class LinkedSiteEnvironmentTest extends TestCase
         $this->assertStringContainsString('APP_HOST=shop.test', (string) file_get_contents($this->app.'/.env'));
     }
 
+    /** Linked before the build, the site answers 500 (no Vite manifest) until the build ends. */
+    #[DataProvider('drivers')]
+    public function test_it_links_the_app_only_once_the_frontend_is_built(string $name): void
+    {
+        Process::fake(["'which' 'npm'*" => Process::result('/usr/local/bin/npm'), "*'about'*" => Process::result()]);
+        $command = $this->command(installs: true, domain: 'shop.test');
+
+        Environment::make($name)->run($command);
+
+        $this->assertSame(['npm install', 'npm run build', "{$name} link shop", "{$name} secure shop"], $command->ran);
+    }
+
     #[DataProvider('drivers')]
     public function test_the_summary_says_the_tool_already_serves_the_app(string $name): void
     {
@@ -283,6 +295,8 @@ class LinkedSiteEnvironmentTest extends TestCase
             }
 
             public function promptForModules(): void {}
+
+            public function info($string, $verbosity = null): void {}
 
             public function displaySuccess(array $steps = []): void {}
 

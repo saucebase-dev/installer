@@ -84,9 +84,9 @@ class LerdEnvironment extends LinkedSiteEnvironment
         return null;
     }
 
-    protected function boot(InstallCommand $command): int
+    protected function serve(InstallCommand $command): int
     {
-        if (($result = parent::boot($command)) !== InstallCommand::SUCCESS || ! $this->workers) {
+        if (($result = parent::serve($command)) !== InstallCommand::SUCCESS || ! $this->workers) {
             return $result;
         }
 

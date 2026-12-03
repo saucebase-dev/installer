@@ -232,6 +232,8 @@ class CoreInstallCommand extends TestableInstallCommand
 
     public function info($string, $verbosity = null): void {}
 
+    public function line($string, $style = null, $verbosity = null): void {}
+
     public function newLine($count = 1): static
     {
         return $this;
