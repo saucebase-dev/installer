@@ -2,6 +2,7 @@
 
 namespace Saucebase\Installer\Environments;
 
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Saucebase\Installer\Console\Commands\InstallCommand;
 
@@ -46,8 +47,15 @@ abstract class LinkedSiteEnvironment extends NativeEnvironment
             return $this->failWithReason($command, "Linking the site to {$this->tool()}");
         }
 
-        if ($this->secure($command) && ! $command->runProcess([$this->name(), 'secure', $site])) {
-            return $this->failWithReason($command, "Securing the site with {$this->tool()}");
+        $secure = [$this->name(), 'secure', $site];
+
+        if ($this->secure($command) && ! $command->runProcess($secure)) {
+            // Lerd's nginx runs in a container, which can see the config `link` just wrote a moment late.
+            Sleep::for(1)->second();
+
+            if (! $command->runProcess($secure)) {
+                return $this->failWithReason($command, "Securing the site with {$this->tool()}");
+            }
         }
 
         return InstallCommand::SUCCESS;
