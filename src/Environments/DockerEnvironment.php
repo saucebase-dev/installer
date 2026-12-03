@@ -824,7 +824,9 @@ class DockerEnvironment extends Environment
         $command->info('Creating storage link...');
         // Relative: made in the container, but the host serves the app too (E2E, `artisan serve`),
         // and an absolute link points at /var/www, which only the container has.
-        $this->execInContainer($command, ['php', 'artisan', 'storage:link', '--relative']);
+        if (! $this->execInContainer($command, ['php', 'artisan', 'storage:link', '--relative'])) {
+            $command->warnNoStorageLink($this->printedArtisan().' storage:link --relative');
+        }
     }
 
     protected function printedArtisan(): string
