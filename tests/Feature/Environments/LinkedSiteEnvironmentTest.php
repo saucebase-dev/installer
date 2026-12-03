@@ -4,6 +4,7 @@ namespace Saucebase\Installer\Tests\Feature\Environments;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use Laravel\Prompts\Prompt;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Saucebase\Installer\Console\Commands\InstallCommand;
@@ -21,6 +22,7 @@ class LinkedSiteEnvironmentTest extends TestCase
     {
         parent::setUp();
         $this->fakeFinishingSteps();
+        Sleep::fake();
         $this->app = sys_get_temp_dir().'/acme-shop-'.uniqid();
         mkdir($this->app);
     }
@@ -112,6 +114,27 @@ class LinkedSiteEnvironmentTest extends TestCase
             $this->assertSame(Command::FAILURE, Environment::make($name)->run($command));
             $this->assertSame([$step], $command->warned);
         }
+    }
+
+    /** Lerd's nginx container can miss the config `link` just wrote, so securing right after it fails. */
+    #[DataProvider('drivers')]
+    public function test_a_secure_that_fails_once_is_tried_again(string $name): void
+    {
+        $command = $this->command(installs: true, domain: 'shop.test', failingOnce: ["{$name} secure shop"]);
+
+        $this->assertSame(Command::SUCCESS, Environment::make($name)->run($command));
+        $this->assertSame(["{$name} link shop", "{$name} secure shop", "{$name} secure shop"], $command->ran);
+        $this->assertSame([], $command->warned);
+        Sleep::assertSleptTimes(1);
+    }
+
+    #[DataProvider('drivers')]
+    public function test_a_secure_that_fails_twice_stops_the_install(string $name): void
+    {
+        $command = $this->command(installs: true, domain: 'shop.test', failing: ["{$name} secure shop"]);
+
+        $this->assertSame(Command::FAILURE, Environment::make($name)->run($command));
+        $this->assertSame(["{$name} link shop", "{$name} secure shop", "{$name} secure shop"], $command->ran);
     }
 
     #[DataProvider('drivers')]
@@ -240,13 +263,14 @@ class LinkedSiteEnvironmentTest extends TestCase
     /**
      * @param  array<string, string|null>  $options
      * @param  list<string>  $failing  Commands that fail.
+     * @param  list<string>  $failingOnce  Commands that fail the first time only.
      */
-    private function command(bool $installs, string $domain = 'localhost', array $options = [], array $failing = []): InstallCommand
+    private function command(bool $installs, string $domain = 'localhost', array $options = [], array $failing = [], array $failingOnce = []): InstallCommand
     {
         // Other tests aren't about the workers: declined, so only link and secure run.
         $options += ['workers' => 'no'];
 
-        return new class($this->app, $installs, $domain, $options, $failing) extends InstallCommand
+        return new class($this->app, $installs, $domain, $options, $failing, $failingOnce) extends InstallCommand
         {
             /** @var list<string> */
             public array $ran = [];
@@ -257,8 +281,9 @@ class LinkedSiteEnvironmentTest extends TestCase
             /**
              * @param  array<string, string|null>  $options
              * @param  list<string>  $failing
+             * @param  list<string>  $failingOnce
              */
-            public function __construct(private string $app, private bool $installs, private string $site, private array $options, private array $failing) {}
+            public function __construct(private string $app, private bool $installs, private string $site, private array $options, private array $failing, private array $failingOnce) {}
 
             public function targetPath(): string
             {
@@ -285,6 +310,12 @@ class LinkedSiteEnvironmentTest extends TestCase
             public function runProcess(array $command, int $timeout = 300): bool
             {
                 $this->ran[] = $line = implode(' ', $command);
+
+                if (in_array($line, $this->failingOnce, true)) {
+                    $this->failingOnce = array_values(array_diff($this->failingOnce, [$line]));
+
+                    return false;
+                }
 
                 return ! in_array($line, $this->failing, true);
             }
