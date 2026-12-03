@@ -795,7 +795,15 @@ class InstallCommand extends Command
 
     protected function createStorageLink(): void
     {
-        $this->task('Creating storage link', fn () => $this->runArtisan(['storage:link']));
+        if (! $this->task('Creating storage link', fn () => $this->runArtisan(['storage:link']))) {
+            $this->warnNoStorageLink('php artisan storage:link');
+        }
+    }
+
+    /** The app runs without the link, so the install goes on. */
+    public function warnNoStorageLink(string $fix): void
+    {
+        $this->warn("No storage link: uploaded files will not show until you run `{$fix}`");
     }
 
     protected function clearCaches(): void
