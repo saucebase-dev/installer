@@ -3,6 +3,7 @@
 namespace Saucebase\Installer\Tests\Feature\Environments;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Process;
 use Saucebase\Installer\Console\Commands\InstallCommand;
 use Saucebase\Installer\Environments\Environment;
 use Saucebase\Installer\Environments\NativeEnvironment;
@@ -23,6 +24,23 @@ class NativeEnvironmentTest extends TestCase
     public function test_extends_environment_base(): void
     {
         $this->assertInstanceOf(Environment::class, new NativeEnvironment);
+    }
+
+    /** Windows has no `which`; it ships `where`, which prints the path the same way. */
+    public function test_has_command_uses_where_on_windows(): void
+    {
+        Process::fake([
+            "'where' 'composer'" => Process::result('C:\\composer\\composer.bat'),
+            "'where' *" => Process::result(''),
+        ]);
+
+        $env = new class extends NativeEnvironment
+        {
+            protected string $os = 'Windows';
+        };
+
+        $this->assertTrue($env->hasCommand('composer'));
+        $this->assertFalse($env->hasCommand('docker'));
     }
 
     // -------------------------------------------------------------------------

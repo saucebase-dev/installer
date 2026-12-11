@@ -260,8 +260,14 @@ abstract class Environment
         return $this->commandExists($name);
     }
 
+    /** The OS the lookup runs on; a test sets it to try another. */
+    protected string $os = PHP_OS_FAMILY;
+
+    /** Windows has no `which`; its `where` prints the path the same way. */
     protected function commandExists(string $name): bool
     {
-        return trim(Process::run(['which', $name])->output()) !== '';
+        $finder = $this->os === 'Windows' ? 'where' : 'which';
+
+        return trim(Process::run([$finder, $name])->output()) !== '';
     }
 }
