@@ -145,6 +145,26 @@ class DockerStartTest extends TestCase
         Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue']);
     }
 
+    public function test_a_scheduler_service_with_a_comment_still_starts(): void
+    {
+        Process::fake();
+        file_put_contents($this->tmp.'/docker-compose.yml', "services:\n    queue:\n        image: app\n    scheduler: # runs schedule:work\n        image: app\n");
+
+        $this->docker->workers($this->command, built: false);
+
+        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue', 'scheduler']);
+    }
+
+    public function test_a_volume_named_scheduler_is_not_a_service(): void
+    {
+        Process::fake();
+        file_put_contents($this->tmp.'/docker-compose.yml', "services:\n    queue:\n        image: app\nvolumes:\n    scheduler:\n");
+
+        $this->docker->workers($this->command, built: false);
+
+        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue']);
+    }
+
     public function test_a_new_apps_compose_file_says_nothing_about_the_scheduler(): void
     {
         Process::fake();

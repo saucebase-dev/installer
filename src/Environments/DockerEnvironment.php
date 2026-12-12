@@ -4,6 +4,8 @@ namespace Saucebase\Installer\Environments;
 
 use Illuminate\Support\Facades\Process;
 use Saucebase\Installer\Console\Commands\InstallCommand;
+use Symfony\Component\Yaml\Exception\ParseException;
+use Symfony\Component\Yaml\Yaml;
 
 use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\select;
@@ -602,8 +604,13 @@ class DockerEnvironment extends Environment
     protected function startWorkers(InstallCommand $command, bool $built): void
     {
         // `install` also runs on existing apps, whose older compose file (docker:publish keeps it) has no scheduler.
-        $compose = (string) @file_get_contents($command->targetPath().'/docker-compose.yml');
-        $scheduler = preg_match('/^\s+scheduler:\s*$/m', $compose) === 1;
+        // ponytail: reads docker-compose.yml only, not override files; use `docker compose config --services` if apps start adding services there.
+        try {
+            $compose = Yaml::parse((string) @file_get_contents($command->targetPath().'/docker-compose.yml'));
+        } catch (ParseException) {
+            $compose = null;
+        }
+        $scheduler = is_array($compose) && is_array($compose['services'] ?? null) && array_key_exists('scheduler', $compose['services']);
 
         if (! $scheduler) {
             $command->warn('Your docker-compose.yml has no scheduler service. Get it with `saucebase docker:publish --force` (overwrites the Docker files), or run `docker compose exec app php artisan schedule:work`.');
