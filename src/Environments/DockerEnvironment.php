@@ -601,7 +601,15 @@ class DockerEnvironment extends Environment
     /** Without a build, SSR has no bundle to serve: nextSteps() says to start it after one. */
     protected function startWorkers(InstallCommand $command, bool $built): void
     {
-        $services = $built ? ['queue', 'scheduler', 'ssr'] : ['queue', 'scheduler'];
+        // `install` also runs on existing apps, whose older compose file (docker:publish keeps it) has no scheduler.
+        $compose = (string) @file_get_contents($command->targetPath().'/docker-compose.yml');
+        $scheduler = preg_match('/^\s+scheduler:\s*$/m', $compose) === 1;
+
+        if (! $scheduler) {
+            $command->warn('Your docker-compose.yml has no scheduler service. Get it with `saucebase docker:publish --force` (overwrites the Docker files), or run `docker compose exec app php artisan schedule:work`.');
+        }
+
+        $services = ['queue', ...($scheduler ? ['scheduler'] : []), ...($built ? ['ssr'] : [])];
         $command->info('Starting '.implode(', ', $services).'...');
 
         // Not fatal: the app serves pages without them.
