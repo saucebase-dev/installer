@@ -254,6 +254,16 @@ class LinkedSiteEnvironmentTest extends TestCase
         $this->assertSame(['herd link shop', 'herd secure shop'], $command->ran);
     }
 
+    /** Herd runs no scheduler, and modules schedule their own work. */
+    public function test_herds_summary_says_to_run_the_scheduler(): void
+    {
+        $command = $this->command(installs: true, domain: 'shop.test');
+        $env = new HerdEnvironment;
+        $env->run($command);
+
+        $this->assertContains('Run the scheduler: `php artisan schedule:work`', $this->steps($env, $command));
+    }
+
     /** @return string[] */
     private function steps(Environment $env, InstallCommand $command): array
     {

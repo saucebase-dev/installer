@@ -63,7 +63,7 @@ abstract class Environment
         }
 
         if ($result === InstallCommand::SUCCESS) {
-            $command->displaySuccess(array_merge($this->cdStep($command), $this->nextSteps($command), $this->demoStep($command)));
+            $command->displaySuccess(array_merge($this->cdStep($command), $this->nextSteps($command), $this->demoStep($command), $this->agentStep()));
         } else {
             // Single exit point for every failing step in boot() — the install must
             // never end silently, since the app directory already exists by now.
@@ -199,6 +199,22 @@ abstract class Environment
         return ["Sign in as {$accounts} with the password `{$password}`, saved in .env as DEMO_PASSWORD. Every demo account: `{$this->printedArtisan()} modules:demo-accounts --state={$state}`"];
     }
 
+    /**
+     * Boost comes with core but is set up per agent, so laravel/installer's own setup is
+     * skipped (--no-boost). `modules:boost` then lists the modules in boost.json and
+     * `boost:update --discover` rewrites the agent's files with their guidelines and skills.
+     * Artisan, not core's `composer boost:update` script: an app made before core added it
+     * has no such script, and `install` also runs on existing apps.
+     *
+     * @return string[]
+     */
+    protected function agentStep(): array
+    {
+        $artisan = $this->printedArtisan();
+
+        return ["Set up your AI agent: `{$artisan} boost:install`, then `{$artisan} modules:boost && {$artisan} boost:update --discover`"];
+    }
+
     /** How the user runs artisan in the new app, for the commands printed at the end. */
     protected function printedArtisan(): string
     {
@@ -260,8 +276,14 @@ abstract class Environment
         return $this->commandExists($name);
     }
 
+    /** The OS the lookup runs on; a test sets it to try another. */
+    protected string $os = PHP_OS_FAMILY;
+
+    /** Windows has no `which`; its `where` prints the path the same way. */
     protected function commandExists(string $name): bool
     {
-        return trim(Process::run(['which', $name])->output()) !== '';
+        $finder = $this->os === 'Windows' ? 'where' : 'which';
+
+        return trim(Process::run([$finder, $name])->output()) !== '';
     }
 }

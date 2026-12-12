@@ -18,9 +18,16 @@ class DockerStartTest extends TestCase
 
     private DockerEnvironment $docker;
 
+    private string $tmp;
+
     protected function setUp(): void
     {
         parent::setUp();
+
+        // A new app: the compose file docker:publish writes, which has a scheduler service.
+        $this->tmp = sys_get_temp_dir().'/sb-docker-start-'.uniqid();
+        mkdir($this->tmp, 0755, true);
+        copy(__DIR__.'/../../../stubs/docker/docker-compose.yml', $this->tmp.'/docker-compose.yml');
 
         $this->command = new class extends TestableInstallCommand
         {
@@ -37,7 +44,7 @@ class DockerStartTest extends TestCase
                 $this->printed[] = $string;
             }
         };
-        $this->command->fakeOptions = ['path' => sys_get_temp_dir()];
+        $this->command->fakeOptions = ['path' => $this->tmp];
 
         $this->docker = new class extends DockerEnvironment
         {
@@ -61,6 +68,12 @@ class DockerStartTest extends TestCase
                 return $this->nextSteps($command);
             }
         };
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf '.escapeshellarg($this->tmp));
+        parent::tearDown();
     }
 
     public function test_it_starts_every_service_but_the_queue_and_ssr_without_printing_dockers_log(): void
@@ -91,22 +104,74 @@ class DockerStartTest extends TestCase
         $this->assertStringNotContainsString('autoload', implode("\n", $this->command->printed));
     }
 
-    public function test_the_queue_and_ssr_start_last(): void
+    public function test_the_queue_scheduler_and_ssr_start_last(): void
     {
         Process::fake();
 
         $this->docker->workers($this->command, built: true);
 
-        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue', 'ssr']);
+        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue', 'scheduler', 'ssr']);
     }
 
-    public function test_without_a_frontend_build_only_the_queue_starts(): void
+    public function test_without_a_frontend_build_only_the_queue_and_scheduler_start(): void
     {
         Process::fake();
 
         $this->docker->workers($this->command, built: false);
 
+        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue', 'scheduler']);
+    }
+
+    /** `install` also runs on existing apps, and docker:publish keeps their older compose file. */
+    public function test_an_older_compose_file_without_a_scheduler_starts_the_other_workers(): void
+    {
+        Process::fake();
+        file_put_contents($this->tmp.'/docker-compose.yml', "services:\n    app:\n        image: app\n    queue:\n        image: app\n    ssr:\n        image: app\n");
+
+        $this->docker->workers($this->command, built: true);
+
+        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue', 'ssr']);
+        $this->assertStringContainsString('docker:publish --force', implode("\n", $this->command->printed));
+        $this->assertStringContainsString('php artisan schedule:work', implode("\n", $this->command->printed));
+    }
+
+    public function test_without_a_scheduler_or_a_build_only_the_queue_starts(): void
+    {
+        Process::fake();
+        file_put_contents($this->tmp.'/docker-compose.yml', "services:\n    queue:\n        image: app\n");
+
+        $this->docker->workers($this->command, built: false);
+
         Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue']);
+    }
+
+    public function test_a_scheduler_service_with_a_comment_still_starts(): void
+    {
+        Process::fake();
+        file_put_contents($this->tmp.'/docker-compose.yml', "services:\n    queue:\n        image: app\n    scheduler: # runs schedule:work\n        image: app\n");
+
+        $this->docker->workers($this->command, built: false);
+
+        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue', 'scheduler']);
+    }
+
+    public function test_a_volume_named_scheduler_is_not_a_service(): void
+    {
+        Process::fake();
+        file_put_contents($this->tmp.'/docker-compose.yml', "services:\n    queue:\n        image: app\nvolumes:\n    scheduler:\n");
+
+        $this->docker->workers($this->command, built: false);
+
+        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue']);
+    }
+
+    public function test_a_new_apps_compose_file_says_nothing_about_the_scheduler(): void
+    {
+        Process::fake();
+
+        $this->docker->workers($this->command, built: true);
+
+        $this->assertStringNotContainsString('docker:publish', implode("\n", $this->command->printed));
     }
 
     public function test_a_failed_worker_start_says_how_to_start_them(): void
@@ -115,7 +180,7 @@ class DockerStartTest extends TestCase
 
         $this->docker->workers($this->command, built: true);
 
-        $this->assertStringContainsString('Start them with `docker compose up -d queue ssr`', implode("\n", $this->command->printed));
+        $this->assertStringContainsString('Start them with `docker compose up -d queue scheduler ssr`', implode("\n", $this->command->printed));
     }
 
     public function test_the_summary_says_artisan_runs_in_the_container(): void

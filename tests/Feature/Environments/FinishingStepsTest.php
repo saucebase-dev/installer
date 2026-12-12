@@ -58,6 +58,20 @@ class FinishingStepsTest extends TestCase
         $this->assertContains('Install frontend dependencies: `npm install`', $command->steps);
     }
 
+    /** Boost comes with core but is set up per agent, and the modules' guidance reaches the agent only after it. */
+    public function test_the_next_steps_say_how_to_set_up_the_ai_agent(): void
+    {
+        Process::fake([
+            "'which' *" => Process::result(''),
+            "*'about'*" => Process::result(),
+        ]);
+        $command = $this->command();
+
+        $this->assertSame(Command::SUCCESS, $this->environment()->run($command));
+
+        $this->assertContains('Set up your AI agent: `php artisan boost:install`, then `php artisan modules:boost && php artisan boost:update --discover`', $command->steps);
+    }
+
     public function test_an_app_that_does_not_boot_is_not_reported_as_installed(): void
     {
         Process::fake([

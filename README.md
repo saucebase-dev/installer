@@ -4,6 +4,9 @@
 ![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4?logo=php&logoColor=white)
 [![Saucebase](https://img.shields.io/packagist/v/saucebase/saucebase?color=5455c4&label=saucebase%2Fsaucebase)](https://packagist.org/packages/saucebase/saucebase)
 
+> [!TIP]
+> **Full documentation:** [docs.saucebase.dev/getting-started/installation](https://docs.saucebase.dev/getting-started/installation/)
+
 The official CLI for creating [Saucebase](https://github.com/saucebase-dev/saucebase) applications — a globally-installed Composer package, like `laravel/installer`.
 
 ```bash
@@ -11,12 +14,13 @@ composer global require saucebase/installer
 saucebase new my-app
 ```
 
-`saucebase new` creates a new project and runs the full install flow (environment, database, frontend, modules) in one pass. No PHP yet? Use the one-command bootstrap at [install.saucebase.dev](https://install.saucebase.dev).
+`saucebase new` creates a new project and runs the full install flow (environment, database, frontend, modules) in one pass. No PHP yet? Use the one-command bootstrap at [install.saucebase.dev](https://install.saucebase.dev) (`curl -fsSL https://install.saucebase.dev | bash`, or `irm https://install.saucebase.dev/install.ps1 | iex` in Windows PowerShell).
 
 ## Requirements
 
 - PHP ^8.4 and Composer (the only universal prerequisites — same as Laravel itself)
-- **Docker driver:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker Engine with the Compose plugin; [mkcert](https://github.com/FiloSottile/mkcert) only if you enable SSL
+- Node.js 22.12+ and npm 10.5.1+ to build the frontend. Without npm, the native, Herd and Lerd drivers print `npm install` as a next step
+- **Docker driver:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) or Docker Engine with the Compose plugin, and npm; [mkcert](https://github.com/FiloSottile/mkcert) only if you enable SSL
 - **Native driver:** a local PHP capable of running the app; the CLI points you to [php.new](https://php.new) if anything is missing
 - **Herd driver:** [Laravel Herd](https://herd.laravel.com); offered in the prompt only when the `herd` command is found
 - **Lerd driver:** [Lerd](https://github.com/lerd-env/lerd); offered in the prompt only when the `lerd` command is found
@@ -31,7 +35,7 @@ composer global require saucebase/installer
 
 Make sure Composer's global bin directory is on your `PATH` (`composer global config bin-dir --absolute`).
 
-To upgrade, run `composer global update saucebase/installer`. Running `require` again keeps the version you have. `saucebase new` also updates the installer itself when a newer release exists, then carries on with it.
+To upgrade, run `composer global update saucebase/installer`. It stays on your major version: to move to a new major, run `composer global require saucebase/installer:^<version>`. `saucebase new` also offers to update the installer when a newer release exists (without asking under `--no-interaction`), then carries on with it.
 
 ## Commands
 
@@ -43,7 +47,7 @@ Creates a new Saucebase application and installs it end to end.
 saucebase new my-app
 ```
 
-Runs a self-update check, then collects every choice upfront (driver → SSL if Docker → stack → modules) so the install runs unattended. It scaffolds the app via `laravel/installer` (using the `saucebase/saucebase` starter kit), then runs the full install flow against it. Your driver choice is remembered in `~/.config/saucebase/config.json` as the default for next time.
+Runs a self-update check, then collects every choice upfront (name → driver → HTTPS if Docker → hostname → Lerd workers → stack → modules → demo content) so the install runs unattended. It creates a plain Laravel app via `laravel/installer`, then runs the full install flow against it, which installs `saucebase/core`. Your driver choice is remembered in `~/.config/saucebase/config.json` as the default for next time.
 
 **Options**
 
@@ -51,11 +55,16 @@ Runs a self-update check, then collects every choice upfront (driver → SSL if 
 |--------|-------------|
 | `--driver=docker\|native\|herd\|lerd` | Environment driver (skips the prompt) |
 | `--stack=vue\|react` | Frontend stack (skips the prompt) |
-| `--ssl=yes\|no` | Enable HTTPS via mkcert, Docker only (skips the prompt) |
+| `--ssl=yes\|no` | Docker: enable HTTPS via mkcert (skips the prompt). Herd and Lerd: `no` turns off HTTPS, which is on by default |
 | `--workers=yes\|no` | Lerd only: let Lerd run the queue worker and scheduler (skips the prompt; default yes, also when non-interactive) |
 | `--modules=auth,billing` | Install specific modules by name, or `none` to skip modules |
-| `--all-modules` | Install every module compatible with the stack |
-| `--using=vendor/skeleton` | Use a different starter kit instead of `saucebase/saucebase` |
+| `--all-modules` | Install every non-abandoned Packagist package of type `saucebase-module` |
+| `--demo` | Load demo content and demo users |
+| `--template=saucebase/chat` | Install a template with the modules it needs |
+| `--state=<state>` | With `--template`: the template state to seed (`--demo` seeds its `default`) |
+| `--app-name="Acme Shop"` | What the app is called (defaults to the directory name) |
+| `--domain=myapp.test` | Hostname the app is served on (skips the prompt) |
+| `--using=vendor/skeleton` | Start from a starter kit instead of a plain Laravel app |
 | `--fresh` | Run `migrate:fresh` instead of `migrate` (destructive) |
 | `--force` | Overwrite an existing directory and skip confirmations |
 | `--dev` | Contributor mode (uses the skeleton's dev branch, skips modules) |
@@ -66,7 +75,7 @@ Runs a self-update check, then collects every choice upfront (driver → SSL if 
 # Fully interactive
 saucebase new my-app
 
-# Vue + Docker with SSL, all compatible modules
+# Vue + Docker with SSL, every published module
 saucebase new my-app --driver=docker --ssl=yes --stack=vue --all-modules
 
 # React + native PHP, no modules
@@ -77,18 +86,18 @@ saucebase new my-app --driver=native --stack=react --modules=none
 
 ### `saucebase install`
 
-Runs the install flow against an **existing** Saucebase app. This is what `new` calls under the hood; run it standalone to (re)provision an app you already have.
+Runs the install flow against an **existing** app: a Saucebase app, or a plain Laravel app it adds `saucebase/core` to. This is what `new` calls under the hood; run it standalone to (re)provision an app you already have.
 
 ```bash
 cd my-app
 saucebase install
 ```
 
-Takes an optional `stack` argument (`vue`/`react`) and the same `--driver`, `--ssl`, `--modules`, `--fresh`, `--force` options as `new`, plus `--path` to target a directory other than the current one.
+Takes an optional `stack` argument (`vue`/`react`) and the same options as `new` except `--stack` and `--using`, plus `--path` to target a directory other than the current one.
 
-**Docker driver** — copies the Docker stubs (`docker-compose.yml`, `Dockerfile`, `nginx.conf`, …), generates SSL certs if enabled, patches `.env` with MySQL/Mailpit/`APP_URL` defaults, brings up `docker compose`, then generates `APP_KEY`, migrates, wires the frontend, and installs modules.
+**Docker driver** — copies the Docker stubs (`docker-compose.yml`, `Dockerfile`, `nginx.conf`, …), generates SSL certs if enabled, patches `.env` with MySQL/Mailpit/`APP_URL` defaults, brings up `docker compose`, then, inside the `app` container, installs `saucebase/core`, generates `APP_KEY`, migrates, installs modules, and links storage.
 
-**Native driver** — copies `.env.example` → `.env`, generates `APP_KEY`, migrates and seeds, wires the frontend, installs modules, and links storage.
+**Native driver** — copies `.env.example` → `.env`, generates `APP_KEY`, installs `saucebase/core` (`php artisan saucebase:install <stack>`), migrates and seeds, installs modules with `php artisan saucebase:module-install`, and links storage.
 
 **Herd driver** — the native install, then `herd link` and (unless `--ssl=no`) `herd secure`, so the app is served at `https://<name>.test`. The name comes from a `.test` `--domain`, otherwise the directory. With `npm run dev` running, Vite renders pages on the server. With built assets only, Herd doesn't start the renderer, so pages render in the browser until you run `php artisan inertia:start-ssr`.
 
@@ -120,6 +129,18 @@ Copies the framework's config (`package.json`, `vite.config.js`, `tsconfig.json`
 | `--force` | With `--reset`, discards `resources/css` edits that are not in `saucebase/core` |
 | `--no-skip-worktree` | Does not mark the generated files as `skip-worktree` in git |
 | `--no-install` | Skips `npm install` |
+
+---
+
+### `saucebase docker:publish`
+
+Copies the Docker files (`docker-compose.yml`, `Dockerfile`, nginx config, …) into an app, for example a contributor checkout. The Docker driver runs it for you.
+
+```bash
+saucebase docker:publish --ssl=no
+```
+
+Takes `--path`, `--ssl=yes|no` (default yes; `no` publishes the plain-HTTP nginx config) and `--force` to overwrite existing files without asking.
 
 ## How it works
 

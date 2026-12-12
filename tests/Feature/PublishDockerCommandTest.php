@@ -76,6 +76,16 @@ class PublishDockerCommandTest extends TestCase
         $this->assertStringContainsString('INERTIA_SSR_URL=http://ssr:13714', $app);
     }
 
+    public function test_the_scheduler_runs_in_its_own_service(): void
+    {
+        $this->artisan("docker:publish --path={$this->tmp}")->assertSuccessful();
+
+        // Modules schedule their own work (billing ends grace periods hourly); nothing runs it otherwise.
+        $compose = (string) file_get_contents($this->tmp.'/docker-compose.yml');
+        $scheduler = substr($compose, (int) strpos($compose, "\n    scheduler:\n"), 600);
+        $this->assertStringContainsString('command: php artisan schedule:work', $scheduler);
+    }
+
     public function test_a_script_the_application_serves_itself_reaches_it(): void
     {
         // Livewire serves its script from a route. Answering every missing .js with a 404

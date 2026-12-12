@@ -191,6 +191,22 @@ class EnvironmentHelpersTest extends TestCase
         $this->assertStringContainsString('`docker compose exec app php artisan modules:demo-accounts --state=showcase`', $docker->exposedDemoStep($this->command(demo: true))[0]);
     }
 
+    public function test_docker_sets_up_the_ai_agent_in_the_container(): void
+    {
+        $docker = new class extends DockerEnvironment
+        {
+            public function exposedAgentStep(): array
+            {
+                return $this->agentStep();
+            }
+        };
+
+        $this->assertSame(
+            ['Set up your AI agent: `docker compose exec app php artisan boost:install`, then `docker compose exec app php artisan modules:boost && docker compose exec app php artisan boost:update --discover`'],
+            $docker->exposedAgentStep(),
+        );
+    }
+
     private function command(?string $modules = null, ?string $target = null, bool $demo = false, ?string $template = null): InstallCommand
     {
         return new class($target ?? $this->tmp, $modules, $demo, $template) extends InstallCommand
