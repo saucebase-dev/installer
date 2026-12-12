@@ -201,26 +201,24 @@ abstract class Environment
 
     /**
      * Boost comes with core but is set up per agent, so laravel/installer's own setup is
-     * skipped (--no-boost). `composer boost:update` then lists the modules in boost.json
-     * and rewrites the agent's files with their guidelines and skills.
+     * skipped (--no-boost). `modules:boost` then lists the modules in boost.json and
+     * `boost:update --discover` rewrites the agent's files with their guidelines and skills.
+     * Artisan, not core's `composer boost:update` script: an app made before core added it
+     * has no such script, and `install` also runs on existing apps.
      *
      * @return string[]
      */
     protected function agentStep(): array
     {
-        return ['Set up your AI agent: `'.$this->printedArtisan().' boost:install`, then `'.$this->printedComposer().' boost:update`'];
+        $artisan = $this->printedArtisan();
+
+        return ["Set up your AI agent: `{$artisan} boost:install`, then `{$artisan} modules:boost && {$artisan} boost:update --discover`"];
     }
 
     /** How the user runs artisan in the new app, for the commands printed at the end. */
     protected function printedArtisan(): string
     {
         return 'php artisan';
-    }
-
-    /** How the user runs Composer in the new app, for the commands printed at the end. */
-    protected function printedComposer(): string
-    {
-        return 'composer';
     }
 
     /** Hook: perform driver-specific steps before the module prompt. Return an exit code to abort, null to continue. */

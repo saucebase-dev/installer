@@ -69,7 +69,7 @@ class FinishingStepsTest extends TestCase
 
         $this->assertSame(Command::SUCCESS, $this->environment()->run($command));
 
-        $this->assertContains('Set up your AI agent: `php artisan boost:install`, then `composer boost:update`', $command->steps);
+        $this->assertContains('Set up your AI agent: `php artisan boost:install`, then `php artisan modules:boost && php artisan boost:update --discover`', $command->steps);
     }
 
     public function test_an_app_that_does_not_boot_is_not_reported_as_installed(): void

@@ -202,7 +202,7 @@ class EnvironmentHelpersTest extends TestCase
         };
 
         $this->assertSame(
-            ['Set up your AI agent: `docker compose exec app php artisan boost:install`, then `docker compose exec app composer boost:update`'],
+            ['Set up your AI agent: `docker compose exec app php artisan boost:install`, then `docker compose exec app php artisan modules:boost && docker compose exec app php artisan boost:update --discover`'],
             $docker->exposedAgentStep(),
         );
     }
