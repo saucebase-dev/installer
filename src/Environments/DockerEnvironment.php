@@ -834,6 +834,11 @@ class DockerEnvironment extends Environment
         return 'docker compose exec app php artisan';
     }
 
+    protected function printedComposer(): string
+    {
+        return 'docker compose exec app composer';
+    }
+
     /** Inside the app container: on the host, `.env` points at hostnames only Docker resolves. */
     protected function artisan(InstallCommand $command, array $args): bool
     {

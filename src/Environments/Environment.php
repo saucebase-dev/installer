@@ -63,7 +63,7 @@ abstract class Environment
         }
 
         if ($result === InstallCommand::SUCCESS) {
-            $command->displaySuccess(array_merge($this->cdStep($command), $this->nextSteps($command), $this->demoStep($command)));
+            $command->displaySuccess(array_merge($this->cdStep($command), $this->nextSteps($command), $this->demoStep($command), $this->agentStep()));
         } else {
             // Single exit point for every failing step in boot() — the install must
             // never end silently, since the app directory already exists by now.
@@ -199,10 +199,28 @@ abstract class Environment
         return ["Sign in as {$accounts} with the password `{$password}`, saved in .env as DEMO_PASSWORD. Every demo account: `{$this->printedArtisan()} modules:demo-accounts --state={$state}`"];
     }
 
+    /**
+     * Boost comes with core but is set up per agent, so laravel/installer's own setup is
+     * skipped (--no-boost). `composer boost:update` then lists the modules in boost.json
+     * and rewrites the agent's files with their guidelines and skills.
+     *
+     * @return string[]
+     */
+    protected function agentStep(): array
+    {
+        return ['Set up your AI agent: `'.$this->printedArtisan().' boost:install`, then `'.$this->printedComposer().' boost:update`'];
+    }
+
     /** How the user runs artisan in the new app, for the commands printed at the end. */
     protected function printedArtisan(): string
     {
         return 'php artisan';
+    }
+
+    /** How the user runs Composer in the new app, for the commands printed at the end. */
+    protected function printedComposer(): string
+    {
+        return 'composer';
     }
 
     /** Hook: perform driver-specific steps before the module prompt. Return an exit code to abort, null to continue. */
