@@ -17,7 +17,7 @@
     "lerd",
     "php-cli"
   ],
-  "homepage": "https://saucebase-dev.github.io/docs/",
+  "homepage": "https://docs.saucebase.dev/getting-started/installation/",
   "type": "library",
   "license": "MIT",
   "require": {
