@@ -569,7 +569,7 @@ class DockerEnvironment extends Environment
     }
 
     /**
-     * Not the queue and SSR: until the app is migrated and built they crash and restart.
+     * Not the queue, scheduler and SSR: until the app is migrated and built they crash and restart.
      * startWorkers() starts them once it is.
      */
     protected function startServices(InstallCommand $command): bool
@@ -601,8 +601,8 @@ class DockerEnvironment extends Environment
     /** Without a build, SSR has no bundle to serve: nextSteps() says to start it after one. */
     protected function startWorkers(InstallCommand $command, bool $built): void
     {
-        $services = $built ? ['queue', 'ssr'] : ['queue'];
-        $command->info('Starting '.implode(' and ', $services).'...');
+        $services = $built ? ['queue', 'scheduler', 'ssr'] : ['queue', 'scheduler'];
+        $command->info('Starting '.implode(', ', $services).'...');
 
         // Not fatal: the app serves pages without them.
         if (! $this->runQuietly($command, ['docker', 'compose', 'up', '-d', ...$services], 300)) {

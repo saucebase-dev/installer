@@ -91,22 +91,22 @@ class DockerStartTest extends TestCase
         $this->assertStringNotContainsString('autoload', implode("\n", $this->command->printed));
     }
 
-    public function test_the_queue_and_ssr_start_last(): void
+    public function test_the_queue_scheduler_and_ssr_start_last(): void
     {
         Process::fake();
 
         $this->docker->workers($this->command, built: true);
 
-        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue', 'ssr']);
+        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue', 'scheduler', 'ssr']);
     }
 
-    public function test_without_a_frontend_build_only_the_queue_starts(): void
+    public function test_without_a_frontend_build_only_the_queue_and_scheduler_start(): void
     {
         Process::fake();
 
         $this->docker->workers($this->command, built: false);
 
-        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue']);
+        Process::assertRan(fn ($p) => $p->command === ['docker', 'compose', 'up', '-d', 'queue', 'scheduler']);
     }
 
     public function test_a_failed_worker_start_says_how_to_start_them(): void
@@ -115,7 +115,7 @@ class DockerStartTest extends TestCase
 
         $this->docker->workers($this->command, built: true);
 
-        $this->assertStringContainsString('Start them with `docker compose up -d queue ssr`', implode("\n", $this->command->printed));
+        $this->assertStringContainsString('Start them with `docker compose up -d queue scheduler ssr`', implode("\n", $this->command->printed));
     }
 
     public function test_the_summary_says_artisan_runs_in_the_container(): void
