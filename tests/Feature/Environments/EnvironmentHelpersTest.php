@@ -191,6 +191,35 @@ class EnvironmentHelpersTest extends TestCase
         $this->assertStringContainsString('`docker compose exec app php artisan modules:demo-accounts --state=showcase`', $docker->exposedDemoStep($this->command(demo: true))[0]);
     }
 
+    /** Without auth the app has no sign-in pages, and the dashboard and the admin panel need them. */
+    public function test_without_auth_the_next_steps_say_how_to_add_it(): void
+    {
+        $this->assertSame(
+            ['Add sign-in pages, which the dashboard and the admin panel need: `php artisan saucebase:module-install auth`'],
+            $this->environment()->exposedAuthStep($this->command()),
+        );
+    }
+
+    public function test_with_auth_no_step_asks_to_add_it(): void
+    {
+        mkdir($this->tmp.'/modules/auth', recursive: true);
+
+        $this->assertSame([], $this->environment()->exposedAuthStep($this->command()));
+    }
+
+    public function test_docker_adds_auth_in_the_container(): void
+    {
+        $docker = new class extends DockerEnvironment
+        {
+            public function exposedAuthStep(InstallCommand $command): array
+            {
+                return $this->authStep($command);
+            }
+        };
+
+        $this->assertStringContainsString('`docker compose exec app php artisan saucebase:module-install auth`', $docker->exposedAuthStep($this->command())[0]);
+    }
+
     public function test_docker_sets_up_the_ai_agent_in_the_container(): void
     {
         $docker = new class extends DockerEnvironment
@@ -274,6 +303,11 @@ class EnvironmentHelpersTest extends TestCase
             public function exposedDemoStep(InstallCommand $command): array
             {
                 return $this->demoStep($command);
+            }
+
+            public function exposedAuthStep(InstallCommand $command): array
+            {
+                return $this->authStep($command);
             }
 
             public function exposedCdStep(InstallCommand $command): array
