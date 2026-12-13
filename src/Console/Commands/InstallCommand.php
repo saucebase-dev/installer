@@ -849,7 +849,7 @@ class InstallCommand extends Command
             $steps ? Element::numberedList(array_values($steps)) : null,
             // Plain: a hyperlink's escape codes count towards the box width and push its
             // border out, and terminals link a bare URL by themselves.
-            'Learn more: https://github.com/saucebase-dev/saucebase',
+            'Learn more: https://docs.saucebase.dev/',
         ]);
     }
 

@@ -72,6 +72,20 @@ class FinishingStepsTest extends TestCase
         $this->assertContains('Set up your AI agent: `php artisan boost:install`, then `php artisan modules:boost && php artisan boost:update --discover`', $command->steps);
     }
 
+    /** An app installed without auth (`--modules=none`) is told how to add sign-in pages. */
+    public function test_the_next_steps_say_how_to_add_auth_when_it_is_missing(): void
+    {
+        Process::fake([
+            "'which' *" => Process::result(''),
+            "*'about'*" => Process::result(),
+        ]);
+        $command = $this->command();
+
+        $this->assertSame(Command::SUCCESS, $this->environment()->run($command));
+
+        $this->assertContains('Add sign-in pages, which the dashboard and the admin panel need: `php artisan saucebase:module-install auth`', $command->steps);
+    }
+
     public function test_an_app_that_does_not_boot_is_not_reported_as_installed(): void
     {
         Process::fake([
