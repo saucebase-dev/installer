@@ -3,6 +3,7 @@
 namespace Saucebase\Installer\Tests\Feature\Environments;
 
 use Illuminate\Console\Command;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Process;
 use Saucebase\Installer\Console\Commands\InstallCommand;
 use Saucebase\Installer\Environments\NativeEnvironment;
@@ -11,6 +12,24 @@ use Saucebase\Installer\Tests\TestCase;
 /** What every driver does once its own install steps succeeded: build the frontend, then check the app boots. */
 class FinishingStepsTest extends TestCase
 {
+    /** The app's folder: empty and its own, so no file on the host decides a step. */
+    private string $target;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->target = sys_get_temp_dir().'/saucebase-finishing-'.uniqid();
+        mkdir($this->target);
+    }
+
+    protected function tearDown(): void
+    {
+        (new Filesystem)->deleteDirectory($this->target);
+
+        parent::tearDown();
+    }
+
     public function test_the_frontend_is_built_so_the_app_works_straight_away(): void
     {
         Process::fake([
@@ -114,7 +133,7 @@ class FinishingStepsTest extends TestCase
 
     private function command(): InstallCommand
     {
-        return new class extends InstallCommand
+        return new class($this->target) extends InstallCommand
         {
             /** @var string[]|null */
             public ?array $steps = null;
@@ -124,11 +143,11 @@ class FinishingStepsTest extends TestCase
             /** @var string[] */
             public array $warnings = [];
 
-            public function __construct() {}
+            public function __construct(private string $target) {}
 
             public function targetPath(): string
             {
-                return sys_get_temp_dir();
+                return $this->target;
             }
 
             public function promptForModules(): void {}
