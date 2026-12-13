@@ -63,7 +63,7 @@ abstract class Environment
         }
 
         if ($result === InstallCommand::SUCCESS) {
-            $command->displaySuccess(array_merge($this->cdStep($command), $this->nextSteps($command), $this->demoStep($command), $this->agentStep()));
+            $command->displaySuccess(array_merge($this->cdStep($command), $this->nextSteps($command), $this->authStep($command), $this->demoStep($command), $this->agentStep()));
         } else {
             // Single exit point for every failing step in boot() — the install must
             // never end silently, since the app directory already exists by now.
@@ -166,6 +166,19 @@ abstract class Environment
         $real = realpath($path);
 
         return rtrim($real !== false ? $real : $path, '/');
+    }
+
+    /**
+     * Without auth (`--modules=none`, or a pick without it) the app has no sign-in pages.
+     * Core's own `saucebase:install` says the same, but the installer prints its own steps.
+     *
+     * @return string[]
+     */
+    protected function authStep(InstallCommand $command): array
+    {
+        return is_dir($command->path('modules/auth'))
+            ? []
+            : ['Add sign-in pages, which the dashboard and the admin panel need: `'.$this->printedArtisan().' saucebase:module-install auth`'];
     }
 
     /** @return string[] The demo password, once, when demo content was loaded. */
