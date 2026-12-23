@@ -507,6 +507,8 @@ class InstallCommand extends Command
             // Quoted when dotenv would misread it bare; inside the quotes, \ and " are escaped.
             'APP_NAME' => [['Laravel', 'Saucebase'], preg_match('/[\s"\\\\$#]/', $name) ? '"'.addcslashes($name, '"\\').'"' : $name],
             'APP_SLUG' => [['saucebase'], $slug],
+            // Laravel writes none: apps sharing one Redis each need their own.
+            'REDIS_PREFIX' => [[], $slug.'_'],
         ];
 
         foreach ($replaceable as $key => [$defaults, $value]) {

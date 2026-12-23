@@ -98,6 +98,26 @@ class InstallCommandIdentityTest extends TestCase
         $this->assertSame("APP_NAME=Acme\nAPP_HOST=localhost\n", InstallCommand::setEnvLine('APP_NAME=Acme', 'APP_HOST', 'localhost'));
     }
 
+    /** Apps on one Redis share keys unless each has its own prefix. */
+    public function test_gives_the_app_its_own_redis_prefix(): void
+    {
+        foreach (["APP_ENV=local\n", "REDIS_PREFIX=\n", "REDIS_PREFIX=\"\"\n"] as $env) {
+            $this->assertMatchesRegularExpression('/^REDIS_PREFIX=my-app_$/m', $this->apply($env), $env);
+        }
+
+        $commented = $this->apply("# REDIS_PREFIX=\n");
+        $this->assertStringContainsString("# REDIS_PREFIX=\n", $commented);
+        $this->assertStringContainsString("\nREDIS_PREFIX=my-app_\n", $commented);
+    }
+
+    public function test_keeps_a_redis_prefix_the_app_already_has(): void
+    {
+        $result = $this->apply("REDIS_PREFIX=acme:\n");
+
+        $this->assertStringContainsString("REDIS_PREFIX=acme:\n", $result);
+        $this->assertStringNotContainsString('my-app_', $result);
+    }
+
     public function test_records_the_chosen_host(): void
     {
         $result = $this->apply("APP_HOST=localhost\n", host: 'my-app.test');
