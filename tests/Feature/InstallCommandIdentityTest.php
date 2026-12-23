@@ -101,7 +101,8 @@ class InstallCommandIdentityTest extends TestCase
     /** Apps on one Redis share keys unless each has its own prefix. */
     public function test_gives_the_app_its_own_redis_prefix(): void
     {
-        foreach (["APP_ENV=local\n", "REDIS_PREFIX=\n", "REDIS_PREFIX=\"\"\n"] as $env) {
+        // As `saucebase new` leaves it (plain Laravel), as the skeleton ships it, and with blanks.
+        foreach (["APP_NAME=Laravel\n", "APP_NAME=\"Saucebase\"\nAPP_SLUG=saucebase\n", "APP_ENV=local\n", "REDIS_PREFIX=\n", "REDIS_PREFIX=\"\"\n"] as $env) {
             $this->assertMatchesRegularExpression('/^REDIS_PREFIX=my-app_$/m', $this->apply($env), $env);
         }
 
@@ -116,6 +117,14 @@ class InstallCommandIdentityTest extends TestCase
 
         $this->assertStringContainsString("REDIS_PREFIX=acme:\n", $result);
         $this->assertStringNotContainsString('my-app_', $result);
+    }
+
+    /** A new prefix on an app in use would orphan its sessions, cache and queued jobs. */
+    public function test_an_app_already_named_gets_no_redis_prefix(): void
+    {
+        foreach (["APP_NAME=Acme\n", "APP_NAME=\"Acme Corp\"\nAPP_SLUG=acme\n", "APP_NAME=Acme\nREDIS_PREFIX=\n"] as $env) {
+            $this->assertStringNotContainsString('my-app_', $this->apply($env), $env);
+        }
     }
 
     public function test_records_the_chosen_host(): void
