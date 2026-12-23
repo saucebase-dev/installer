@@ -4,6 +4,7 @@ namespace Saucebase\Installer\Tests\Feature;
 
 use Laravel\Prompts\Key;
 use Laravel\Prompts\Prompt;
+use PHPUnit\Framework\Attributes\TestWith;
 use Saucebase\Installer\Console\Commands\NewCommand;
 use Saucebase\Installer\Environments\DockerEnvironment;
 use Saucebase\Installer\Environments\Environment;
@@ -144,6 +145,57 @@ class NewCommandTest extends TestCase
         $this->artisan('new acme --driver=docker --ssl=yes --stack=vue --modules=none -n')
             ->expectsOutputToContain('mkcert is required for SSL')
             ->assertFailed();
+    }
+
+    public function test_the_full_target_path_is_printed_before_the_app_is_created(): void
+    {
+        $this->bindCommand(new class extends NewCommand
+        {
+            protected function checkForUpdates(): ?int
+            {
+                return null;
+            }
+
+            protected function resolveDriver(string $name): Environment
+            {
+                return new class extends NativeEnvironment
+                {
+                    public function missingPrerequisites(): array
+                    {
+                        return [];
+                    }
+                };
+            }
+
+            protected function createProject(string $name): int
+            {
+                $this->line('writing files');
+
+                return 1;
+            }
+        });
+
+        $result = $this->artisan('new apps/acme --stack=vue --modules=none -n');
+
+        $this->assertMatchesRegularExpression(
+            '#'.preg_quote(getcwd().'/apps/acme', '#').'.*writing files#s',
+            $result->output,
+        );
+    }
+
+    /** Resolved as laravel/installer resolves the folder it creates, so the install runs there too. */
+    #[TestWith(['acme', '/acme'])]
+    #[TestWith(['apps/foo', '/apps/foo'])]
+    #[TestWith(['acme/', '/acme'])]
+    #[TestWith(['.', ''])]
+    public function test_the_install_runs_where_the_project_is_created(string $name, string $suffix): void
+    {
+        $this->assertSame(getcwd().$suffix, $this->command(['force' => true])->exposedInstallArguments($name, 'vue')['--path']);
+    }
+
+    public function test_an_absolute_name_is_the_install_path(): void
+    {
+        $this->assertSame('/tmp/acme', $this->command(['force' => true])->exposedInstallArguments('/tmp/acme', 'vue')['--path']);
     }
 
     public function test_the_folder_defaults_to_the_app_name_as_a_slug(): void
