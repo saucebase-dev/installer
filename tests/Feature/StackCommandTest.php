@@ -383,6 +383,26 @@ class StackCommandTest extends TestCase
         $this->assertFalse(is_link($core.'/stubs/stack/vue/js/node_modules'));
     }
 
+    /** Another workspace on the same core ran `--dev` since: the shared config is now its own. */
+    public function test_reset_keeps_the_core_config_of_another_workspace(): void
+    {
+        $core = $this->linkCore();
+        $this->seedFakeStubs('vue');
+        $this->artisan('stack vue --dev')->assertSuccessful();
+
+        $tsconfig = $core.'/stubs/stack/vue/js/tsconfig.json';
+        $link = $core.'/stubs/stack/vue/js/node_modules';
+        $theirs = json_encode(['extends' => $this->tmpDir.'-elsewhere/tsconfig.json']);
+        file_put_contents($tsconfig, $theirs);
+        unlink($link);
+        symlink($this->tmpDir.'-elsewhere/node_modules', $link);
+
+        $this->artisan('stack --reset')->assertSuccessful();
+
+        $this->assertStringEqualsFile($tsconfig, $theirs);
+        $this->assertSame($this->tmpDir.'-elsewhere/node_modules', readlink($link));
+    }
+
     private function bindNpmSpy(): StackCommand
     {
         $tmpDir = $this->tmpDir;
