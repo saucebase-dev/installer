@@ -287,7 +287,8 @@ class InstallCommand extends Command
             ['composer', 'config', 'allow-plugins.saucebase/module-installer', 'true'],
             // Temporary: Filament needs openspout 4, and Composer refuses it over a flaw in reading
             // spreadsheets. Filament only writes them. Remove once Filament installs without it.
-            ['composer', 'config', 'policy.advisories.ignore-id', 'PKSA-fzw3-cjhk-3239'],
+            // `audit.ignore`, not the newer `policy` setting: Composer before 2.10 fails on that one.
+            ['composer', 'config', '--merge', 'audit.ignore', 'PKSA-fzw3-cjhk-3239'],
             ['composer', 'require', 'saucebase/core', '--no-interaction'],
             // The browser tests core ships need its server side; a package's require-dev never reaches the app.
             ['composer', 'require', '--dev', 'saucebase/laravel-playwright', '--no-interaction'],
