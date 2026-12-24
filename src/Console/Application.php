@@ -8,6 +8,7 @@ use Illuminate\Events\Dispatcher;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Process\Factory as ProcessFactory;
 use Illuminate\Support\Facades\Facade;
+use Saucebase\Installer\Console\Commands\AddCommand;
 use Saucebase\Installer\Console\Commands\InstallCommand;
 use Saucebase\Installer\Console\Commands\NewCommand;
 use Saucebase\Installer\Console\Commands\PublishDockerCommand;
@@ -29,6 +30,7 @@ class Application
         $console->resolveCommands([
             NewCommand::class,
             InstallCommand::class,
+            AddCommand::class,
             StackCommand::class,
             PublishDockerCommand::class,
         ]);

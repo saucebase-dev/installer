@@ -107,6 +107,20 @@ Every driver ends by building the frontend (`npm install && npm run build`) when
 
 ---
 
+### `saucebase add <module>`
+
+Adds modules to the Saucebase app in the current directory. Without a name, pick from a list.
+
+```bash
+cd my-app
+saucebase add cookie-consent
+saucebase add auth billing --state=showcase
+```
+
+Short for `php artisan saucebase:module-install` and takes the same options. In an app on the Docker driver it runs in the `app` container, which has to be running.
+
+---
+
 ### `saucebase stack <vue|react>`
 
 Selects the frontend framework of a **contributor checkout**, one with `saucebase/core` in `vendor/`. An installed app has its framework chosen by `saucebase new` or `saucebase install` and does not use this command.
