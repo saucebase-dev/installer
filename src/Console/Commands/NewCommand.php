@@ -55,6 +55,10 @@ class NewCommand extends Command
 
         [$name, $appName] = $this->names($this->argument('name'));
 
+        // Said before anything is written: a wrong folder can still be stopped here.
+        $path = (new LaravelNewCommand)->targetPath($name);
+        $this->line("  Your app will be created in <fg=yellow>{$path}</>");
+
         $driver = $this->resolveDriver($name);
 
         $missing = $driver->missingPrerequisites();
@@ -108,7 +112,7 @@ class NewCommand extends Command
         if ($result === self::SUCCESS) {
             $this->saveDriverPreference($driver->name());
             $this->newLine();
-            $this->line("  Your application is ready in <fg=yellow>./{$name}</>");
+            $this->line("  Your application is ready in <fg=yellow>{$path}</>");
         }
 
         return $result;
@@ -372,7 +376,7 @@ class NewCommand extends Command
         ?bool $workers = null,
     ): array {
         $arguments = array_filter(['stack' => $stack]) + [
-            '--path' => getcwd().'/'.$name,
+            '--path' => (new LaravelNewCommand)->targetPath($name),
             '--driver' => $driver->name(),
             '--domain' => $domain,
             '--no-logo' => true,

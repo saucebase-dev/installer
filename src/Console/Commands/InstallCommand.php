@@ -285,6 +285,9 @@ class InstallCommand extends Command
             ]),
             // Composer refuses an unlisted plugin outright when it cannot ask.
             ['composer', 'config', 'allow-plugins.saucebase/module-installer', 'true'],
+            // Temporary: Filament needs openspout 4, and Composer refuses it over a flaw in reading
+            // spreadsheets. Filament only writes them. Remove once Filament installs without it.
+            ['composer', 'config', 'policy.advisories.ignore-id', 'PKSA-fzw3-cjhk-3239'],
             ['composer', 'require', 'saucebase/core', '--no-interaction'],
             // The browser tests core ships need its server side; a package's require-dev never reaches the app.
             ['composer', 'require', '--dev', 'saucebase/laravel-playwright', '--no-interaction'],
@@ -508,6 +511,12 @@ class InstallCommand extends Command
             'APP_NAME' => [['Laravel', 'Saucebase'], preg_match('/[\s"\\\\$#]/', $name) ? '"'.addcslashes($name, '"\\').'"' : $name],
             'APP_SLUG' => [['saucebase'], $slug],
         ];
+
+        // Laravel writes no REDIS_PREFIX, and apps sharing one Redis each need their own. Only while
+        // the app is unnamed, so new: on an app in use a new prefix orphans sessions, cache and jobs.
+        if (in_array(self::readEnvLine($env, 'APP_NAME'), [null, '', ...$replaceable['APP_NAME'][0]], true)) {
+            $replaceable['REDIS_PREFIX'] = [[], $slug.'_'];
+        }
 
         foreach ($replaceable as $key => [$defaults, $value]) {
             $current = self::readEnvLine($env, $key);

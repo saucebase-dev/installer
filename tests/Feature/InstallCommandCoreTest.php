@@ -41,6 +41,7 @@ class InstallCommandCoreTest extends TestCase
         $this->assertSame([
             // Composer refuses an unlisted plugin outright when it cannot ask.
             'composer config allow-plugins.saucebase/module-installer true',
+            'composer config policy.advisories.ignore-id PKSA-fzw3-cjhk-3239',
             'composer require saucebase/core --no-interaction',
             'composer require --dev saucebase/laravel-playwright --no-interaction',
             'php artisan saucebase:install react --force --no-interaction',
@@ -65,6 +66,7 @@ class InstallCommandCoreTest extends TestCase
                 'composer config minimum-stability dev',
                 'composer config prefer-stable true',
                 'composer config allow-plugins.saucebase/module-installer true',
+                'composer config policy.advisories.ignore-id PKSA-fzw3-cjhk-3239',
                 'composer require saucebase/core --no-interaction',
                 'composer require --dev saucebase/laravel-playwright --no-interaction',
                 'php artisan saucebase:install react --force --no-interaction',
@@ -150,7 +152,7 @@ class InstallCommandCoreTest extends TestCase
         $command->failing = 'composer require';
 
         $this->assertFalse($command->installCore());
-        $this->assertCount(2, $command->ran);
+        $this->assertSame('composer require saucebase/core --no-interaction', end($command->ran));
     }
 
     public function test_the_framework_of_the_application_wins_over_the_one_asked_for(): void
