@@ -9,6 +9,8 @@ use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Process\Factory as ProcessFactory;
 use Illuminate\Support\Facades\Facade;
 use Saucebase\Installer\Console\Commands\AddCommand;
+use Saucebase\Installer\Console\Commands\DisableUpdatesCommand;
+use Saucebase\Installer\Console\Commands\EnableUpdatesCommand;
 use Saucebase\Installer\Console\Commands\InstallCommand;
 use Saucebase\Installer\Console\Commands\NewCommand;
 use Saucebase\Installer\Console\Commands\PublishDockerCommand;
@@ -31,6 +33,8 @@ class Application
             NewCommand::class,
             InstallCommand::class,
             AddCommand::class,
+            DisableUpdatesCommand::class,
+            EnableUpdatesCommand::class,
             StackCommand::class,
             PublishDockerCommand::class,
         ]);
