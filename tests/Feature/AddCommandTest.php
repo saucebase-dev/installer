@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Process;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Saucebase\Installer\Console\Commands\AddCommand;
 use Saucebase\Installer\Tests\TestCase;
+use Symfony\Component\Process\Process as SymfonyProcess;
 
 class AddCommandTest extends TestCase
 {
@@ -78,6 +79,17 @@ class AddCommandTest extends TestCase
         $this->assertRan(['docker', 'compose', 'exec', '-T', 'app', 'php', 'artisan', 'saucebase:module-install', '--no-interaction', 'billing'], tty: false);
     }
 
+    public function test_a_docker_app_that_kept_its_own_database_host_still_installs_in_its_container(): void
+    {
+        Process::fake(['*' => Process::result()]);
+        touch($this->app.'/docker-compose.yml');
+        file_put_contents($this->app.'/.env', "DB_HOST=127.0.0.1\nMAIL_HOST=mailpit\n");
+
+        $this->artisan('add billing')->assertSuccessful();
+
+        Process::assertRan(fn (PendingProcess $process) => $process->command[0] === 'docker');
+    }
+
     public function test_a_docker_app_can_ask_its_questions_in_a_terminal(): void
     {
         $this->makeDockerApp();
@@ -101,15 +113,15 @@ class AddCommandTest extends TestCase
 
     public function test_the_output_and_exit_code_are_the_apps(): void
     {
-        // A real process: a faked one never streams its output.
-        Process::swap(new Factory);
         file_put_contents($this->app.'/artisan', '<?php echo implode(" ", array_slice($argv, 1)); fwrite(STDERR, "It broke"); exit(3);');
 
-        $result = $this->artisan('add billing')
-            ->expectsOutputToContain('saucebase:module-install --no-interaction billing')
-            ->expectsOutputToContain('It broke');
+        // The real binary: a faked process streams no output, and a buffer has no separate stderr.
+        $process = new SymfonyProcess([PHP_BINARY, dirname(__DIR__, 2).'/bin/saucebase', '--ansi', 'add', 'billing'], $this->app);
+        $process->run();
 
-        $this->assertSame(3, $result->exitCode);
+        $this->assertSame('saucebase:module-install --no-interaction --ansi billing', $process->getOutput());
+        $this->assertSame('It broke', $process->getErrorOutput());
+        $this->assertSame(3, $process->getExitCode());
     }
 
     #[DataProvider('missingFiles')]

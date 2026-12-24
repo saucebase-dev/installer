@@ -50,25 +50,45 @@ class AddCommand extends Command
             'artisan',
             'saucebase:module-install',
             ...($terminal ? [] : ['--no-interaction']),
-            ...($this->input instanceof ArgvInput ? $this->input->getRawTokens(strip: true) : $this->argument('modules')),
-        ], $terminal ? null : fn (string $_type, string $buffer) => $this->output->write($buffer, false, OutputInterface::OUTPUT_RAW));
+            ...$this->typed(),
+        ], $terminal ? null : function (string $type, string $buffer): void {
+            ($type === SymfonyProcess::ERR ? $this->output->getErrorStyle() : $this->output)
+                ->write($buffer, false, OutputInterface::OUTPUT_RAW);
+        });
 
         return $process->exitCode() ?? self::FAILURE;
+    }
+
+    /** @return string[] Everything typed but `add` itself, options before it included. */
+    private function typed(): array
+    {
+        if (! $this->input instanceof ArgvInput) {
+            return $this->argument('modules');
+        }
+
+        $tokens = $this->input->getRawTokens();
+        array_splice($tokens, (int) array_search($this->input->getFirstArgument(), $tokens, true), 1);
+
+        return $tokens;
     }
 
     /** Whether the app's command can take over the terminal, to ask its questions there. */
     protected function hasTerminal(): bool
     {
-        return $this->input->isInteractive() && SymfonyProcess::isTtySupported();
+        // Symfony looks at stdout only, and would ask in the terminal behind a redirected stdin.
+        return $this->input->isInteractive() && stream_isatty(STDIN) && SymfonyProcess::isTtySupported();
     }
 
     /**
-     * Nothing in an app records its driver. The Docker one points the database at `mysql`, a
-     * hostname only its containers resolve, so on this machine the install would stop halfway.
+     * Nothing in an app records its driver. The Docker one points the database and mail at
+     * hostnames only its containers resolve, and leaves alone those the app had set itself.
      */
     private function runsOnDocker(string $app): bool
     {
+        $env = (string) @file_get_contents($app.'/.env');
+
         return is_file($app.'/docker-compose.yml')
-            && InstallCommand::readEnvLine((string) @file_get_contents($app.'/.env'), 'DB_HOST') === 'mysql';
+            && (InstallCommand::readEnvLine($env, 'DB_HOST') === 'mysql'
+                || InstallCommand::readEnvLine($env, 'MAIL_HOST') === 'mailpit');
     }
 }
