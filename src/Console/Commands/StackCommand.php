@@ -190,10 +190,7 @@ class StackCommand extends Command
             $this->files->delete($lockfile);
         }
 
-        $this->files->delete($this->coreTsconfigPath($framework));
-        if (is_link($this->corePackagesLink($framework))) {
-            unlink($this->corePackagesLink($framework));
-        }
+        $this->removeCoreTsconfig($framework);
 
         if ($kept !== []) {
             $this->files->put(
@@ -357,6 +354,25 @@ class StackCommand extends Command
         }
         if (! file_exists($link) && ! is_link($link)) {
             symlink($app.'/node_modules', $link);
+        }
+    }
+
+    /**
+     * Workspaces can share one core, and the last to run `--dev` owns these two: remove
+     * only what still points at this app.
+     */
+    private function removeCoreTsconfig(string $framework): void
+    {
+        $app = (string) realpath($this->basePath);
+
+        $tsconfig = $this->coreTsconfigPath($framework);
+        if ($this->files->exists($tsconfig) && (json_decode($this->files->get($tsconfig), true)['extends'] ?? null) === $app.'/tsconfig.json') {
+            $this->files->delete($tsconfig);
+        }
+
+        $link = $this->corePackagesLink($framework);
+        if (is_link($link) && readlink($link) === $app.'/node_modules') {
+            unlink($link);
         }
     }
 
