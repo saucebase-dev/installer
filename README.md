@@ -121,6 +121,19 @@ Short for `php artisan saucebase:module-install` and takes the same options. In 
 
 ---
 
+### `saucebase disable-updates <module>`
+
+Keeps modules of the app in the current directory at their current version when Composer updates. `saucebase enable-updates <module>` undoes it.
+
+```bash
+saucebase disable-updates blog
+saucebase enable-updates blog
+```
+
+Short for `php artisan saucebase:module-disable-updates` and `saucebase:module-enable-updates`. See [Turning a module's updates off](https://docs.saucebase.dev/core/modules/#turning-a-modules-updates-off).
+
+---
+
 ### `saucebase stack <vue|react>`
 
 Selects the frontend framework of a **contributor checkout**, one with `saucebase/core` in `vendor/`. An installed app has its framework chosen by `saucebase new` or `saucebase install` and does not use this command.

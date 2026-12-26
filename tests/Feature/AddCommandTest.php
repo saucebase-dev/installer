@@ -124,6 +124,25 @@ class AddCommandTest extends TestCase
         $this->assertSame(3, $process->getExitCode());
     }
 
+    #[DataProvider('updateCommands')]
+    public function test_turning_updates_off_and_on_runs_the_apps_own_command(string $command, string $artisan): void
+    {
+        Process::fake(['*' => Process::result()]);
+
+        $this->artisan("{$command} blog auth")->assertSuccessful();
+
+        $this->assertRan([PHP_BINARY, 'artisan', $artisan, '--no-interaction', 'blog', 'auth'], tty: false);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function updateCommands(): array
+    {
+        return [
+            'off' => ['disable-updates', 'saucebase:module-disable-updates'],
+            'on' => ['enable-updates', 'saucebase:module-enable-updates'],
+        ];
+    }
+
     #[DataProvider('missingFiles')]
     public function test_outside_a_saucebase_app_it_says_so(string $missing): void
     {
