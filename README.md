@@ -35,7 +35,7 @@ composer global require saucebase/installer
 
 Make sure Composer's global bin directory is on your `PATH` (`composer global config bin-dir --absolute`).
 
-To upgrade, run `composer global update saucebase/installer`. It stays on your major version: to move to a new major, run `composer global require saucebase/installer:^<version>`. `saucebase new` also offers to update the installer when a newer release exists (without asking under `--no-interaction`), then carries on with it.
+To upgrade, run `saucebase update`. It moves to the latest release, including a new major version. `saucebase new` also offers to update the installer when a newer release exists (without asking under `--no-interaction`), then carries on with it.
 
 ## Commands
 
@@ -168,6 +168,16 @@ saucebase docker:publish --ssl=no
 ```
 
 Takes `--path`, `--ssl=yes|no` (default yes; `no` publishes the plain-HTTP nginx config) and `--force` to overwrite existing files without asking.
+
+---
+
+### `saucebase update`
+
+Updates the `saucebase` CLI itself to the latest release, including a new major version. It doesn't touch your apps: update an app's packages with `composer update` in the app.
+
+```bash
+saucebase update
+```
 
 ## How it works
 

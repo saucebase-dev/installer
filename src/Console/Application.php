@@ -15,6 +15,7 @@ use Saucebase\Installer\Console\Commands\InstallCommand;
 use Saucebase\Installer\Console\Commands\NewCommand;
 use Saucebase\Installer\Console\Commands\PublishDockerCommand;
 use Saucebase\Installer\Console\Commands\StackCommand;
+use Saucebase\Installer\Console\Commands\UpdateCommand;
 
 class Application
 {
@@ -37,6 +38,7 @@ class Application
             EnableUpdatesCommand::class,
             StackCommand::class,
             PublishDockerCommand::class,
+            UpdateCommand::class,
         ]);
 
         return $console;

@@ -3,11 +3,10 @@
 namespace Saucebase\Installer\Console\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
-use Saucebase\Installer\Console\Application;
 use Saucebase\Installer\Console\Commands\Concerns\DisplaysBanner;
+use Saucebase\Installer\Console\Commands\Concerns\UpdatesInstaller;
 use Saucebase\Installer\Environments\Environment;
 use Saucebase\Installer\Environments\HerdEnvironment;
 use Saucebase\Installer\Environments\LerdEnvironment;
@@ -23,6 +22,7 @@ use function Laravel\Prompts\text;
 class NewCommand extends Command
 {
     use DisplaysBanner;
+    use UpdatesInstaller;
 
     protected $signature = 'new
                             {name? : The name of the new Saucebase application}
@@ -470,7 +470,7 @@ class NewCommand extends Command
             default: true,
         );
 
-        if ($wantsUpdate && $this->updateInstaller($latest)) {
+        if ($wantsUpdate && $this->updateInstaller($latest)->successful()) {
             $this->info("Updated the installer to {$latest}. Continuing with it...");
 
             return $this->runAgain();
@@ -488,19 +488,6 @@ class NewCommand extends Command
         return null;
     }
 
-    protected function currentVersion(): string
-    {
-        return ltrim(Application::version(), 'v');
-    }
-
-    /** Requires the new version itself: `update` keeps the global constraint, so it never crosses a major. */
-    protected function updateInstaller(string $latest): bool
-    {
-        return Process::timeout(300)
-            ->run(['composer', 'global', 'require', "saucebase/installer:^{$latest}", '--with-all-dependencies', '--no-interaction'])
-            ->successful();
-    }
-
     /** The same command on the updated code, attached to this terminal so its prompts still work. */
     protected function runAgain(): int
     {
@@ -515,31 +502,6 @@ class NewCommand extends Command
     protected function rerunArguments(): array
     {
         return $_SERVER['argv'] ?? [];
-    }
-
-    /**
-     * The newest published release of the installer, or null when offline.
-     *
-     * Packagist's p2 endpoint lists tagged releases only (dev branches live in a
-     * separate ~dev.json), so index 0 is always the latest stable.
-     */
-    protected function latestVersion(): ?string
-    {
-        $package = 'saucebase/installer';
-
-        try {
-            $response = Http::timeout(2)->get("https://repo.packagist.org/p2/{$package}.json");
-
-            if (! $response->ok()) {
-                return null;
-            }
-
-            $version = $response->json("packages.{$package}.0.version");
-
-            return is_string($version) ? ltrim($version, 'v') : null;
-        } catch (\Throwable) {
-            return null;
-        }
     }
 
     protected function configFilePath(): string
